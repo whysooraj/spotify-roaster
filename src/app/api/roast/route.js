@@ -51,38 +51,22 @@ export async function POST(request) {
             return NextResponse.json({ error: 'Roast not found' }, { status: 404 });
         }
 
-        // Save original key to restore later
-        const originalApiKey = process.env.GEMINI_API_KEY;
-        
-        if (gemini_key) {
-            process.env.GEMINI_API_KEY = gemini_key;
+        // Generate updated AI roast using stored signals without mutating process.env
+        const aiResult = await generateAIRoast(roast.signals, gemini_key);
+
+        if (aiResult.isOffline && gemini_key) {
+            // If it returned offline fallback despite key being provided, key might be invalid
+            return NextResponse.json({ error: 'Failed to generate AI roast. Please check your Gemini API key.' }, { status: 400 });
         }
 
-        try {
-            // Generate updated AI roast using stored signals
-            const aiResult = await generateAIRoast(roast.signals);
+        const updatedRoast = await updateRoast(id, {
+            title: aiResult.title,
+            roast_text: aiResult.roast,
+            level: aiResult.level,
+            is_offline: aiResult.isOffline
+        });
 
-            if (aiResult.isOffline && gemini_key) {
-                // If it returned offline fallback despite key being provided, key might be invalid
-                return NextResponse.json({ error: 'Failed to generate AI roast. Please check your Gemini API key.' }, { status: 400 });
-            }
-
-            const updatedRoast = await updateRoast(id, {
-                title: aiResult.title,
-                roast_text: aiResult.roast,
-                level: aiResult.level,
-                is_offline: aiResult.isOffline
-            });
-
-            return NextResponse.json(updatedRoast);
-        } finally {
-            // Restore original key
-            if (originalApiKey) {
-                process.env.GEMINI_API_KEY = originalApiKey;
-            } else {
-                delete process.env.GEMINI_API_KEY;
-            }
-        }
+        return NextResponse.json(updatedRoast);
     } catch (error) {
         console.error('Error regenerating roast:', error);
         return NextResponse.json({ error: 'Failed to regenerate roast' }, { status: 500 });

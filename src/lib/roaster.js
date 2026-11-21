@@ -1,5 +1,3 @@
-import { saveRoast } from './db';
-
 // Offline fallback roast generator
 export function generateOfflineRoast(signals) {
     const { popularity, genres, vibe, artistNames, trackNames, recentlyPlayed } = signals;
@@ -96,8 +94,8 @@ export function generateOfflineRoast(signals) {
     };
 }
 
-export async function generateAIRoast(signals) {
-    const apiKey = process.env.GEMINI_API_KEY;
+export async function generateAIRoast(signals, customApiKey = null) {
+    const apiKey = customApiKey || process.env.GEMINI_API_KEY;
     if (!apiKey) {
         // Return fallback if key not configured
         return generateOfflineRoast(signals);

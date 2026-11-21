@@ -1,35 +1,68 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: var(--font-plus-jakarta), monospace;
+  --font-sans: var(--font-modern-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-modern-display), var(--font-modern-sans), sans-serif;
   --font-heading: var(--font-heading), monospace;
   --font-pixel: var(--font-pixel), monospace;
+  --font-mono: var(--font-mono), monospace;
   
-  --color-retro-green: #7aa12c; /* Authentic Nokia LCD matrix olive green */
+  --color-spotify: #1db954;
+  --color-spotify-hover: #1ed760;
+  --color-obsidian: #121212;
+  --color-card-dark: #181818;
+  --color-card-elevated: #242424;
+  --color-warm-white: #f8f8f6;
+  --color-muted-gray: #a7a7a7;
+
+  --color-retro-green: #7aa12c;
   --color-retro-dark: #050a01;
   --color-retro-shadow: #000000;
-  
-  --animate-float: float 4s ease-in-out infinite;
-  
-  @keyframes float {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-6px); }
-  }
 }
 
 body {
   font-family: var(--font-sans);
-  background-color: #7aa12c;
-  color: #050a01;
-  background-size: 3px 3px;
-  background-image: radial-gradient(circle, rgba(5, 10, 1, 0.06) 1px, transparent 1px);
+  background-color: #121212;
+  color: #f8f8f6;
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* CRT Scanlines Overlay */
+/* Custom themed selection */
+::selection {
+  background-color: #1db954;
+  color: #121212;
+}
+
+/* Custom themed scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #121212;
+}
+::-webkit-scrollbar-thumb {
+  background: #2a2a2a;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3a3a3a;
+}
+
+/* Accessible focus ring */
+:focus-visible {
+  outline: 2px solid #1db954;
+  outline-offset: 2px;
+}
+
+/* CRT Scanlines Overlay for retro mode */
 .scanlines {
   background: linear-gradient(
     rgba(18, 16, 16, 0) 50%, 
-    rgba(0, 0, 0, 0.05) 50%
+    rgba(0, 0, 0, 0.08) 50%
   );
   background-size: 100% 4px;
   z-index: 999;
@@ -48,7 +81,7 @@ body {
 /* Pixel Grid Overlay */
 .pixel-grid {
   background-size: 3px 3px;
-  background-image: radial-gradient(circle, rgba(5, 10, 1, 0.04) 1px, transparent 1px);
+  background-image: radial-gradient(circle, rgba(5, 10, 1, 0.05) 1px, transparent 1px);
 }
 
 /* Tactile 3D Retro Button (Secondary Outline) */
@@ -81,7 +114,7 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background-color: #ffaa00; /* Retro neon amber highlight */
+  background-color: #ffaa00;
   color: var(--color-retro-dark);
   border: 3px solid var(--color-retro-dark);
   box-shadow: 4px 4px 0px 0px var(--color-retro-dark);
@@ -102,7 +135,7 @@ body {
   box-shadow: 1px 1px 0px 0px var(--color-retro-dark);
 }
 
-/* Inverse styling for dark highlighted elements */
+/* Inverse styling for dark highlighted elements in retro mode */
 .retro-inverse {
   background-color: var(--color-retro-dark);
   color: var(--color-retro-green);
@@ -113,7 +146,7 @@ body {
   background-color: transparent;
   color: var(--color-retro-dark);
   border: 3px solid var(--color-retro-dark);
-  font-family: var(--font-sans);
+  font-family: var(--font-mono);
   padding: 8px 12px;
   font-weight: bold;
 }
@@ -123,57 +156,35 @@ body {
   background-color: rgba(5, 10, 1, 0.05);
 }
 
-/* Blocky dividers */
-.retro-divider {
-  border-top: 3px dashed var(--color-retro-dark);
-  height: 0;
-  width: 100%;
+/* Subtle vinyl rotating animation */
+@keyframes spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
-/* Nokia Physical Bezel */
-.nokia-bezel {
-  background: linear-gradient(135deg, #4b5261 0%, #2f343f 100%);
-  border: 8px solid #1a1d24;
-  border-radius: 20px;
-  box-shadow: 
-    inset 0 2px 4px rgba(255, 255, 255, 0.15),
-    0 12px 30px rgba(0, 0, 0, 0.7),
-    0 0px 0px 4px #262930;
-  padding: 16px;
-  position: relative;
-  transition: all 0.3s ease;
+.animate-spin-slow {
+  animation: spin-slow 20s linear infinite;
 }
 
-/* LCD Glass Reflection Effect */
-.nokia-screen-glass::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0.05) 100%);
-  pointer-events: none;
-  z-index: 10;
+/* Vinyl groove texture overlay */
+.vinyl-grooves {
+  background: radial-gradient(
+    circle at center,
+    #111111 0%,
+    #111111 30%,
+    #1a1a1a 31%,
+    #0d0d0d 32%,
+    #1a1a1a 45%,
+    #0e0e0e 46%,
+    #1a1a1a 60%,
+    #0d0d0d 61%,
+    #1c1c1c 75%,
+    #111111 76%,
+    #1e1e1e 90%,
+    #121212 100%
+  );
 }
-
-/* Status LEDs */
-.status-led {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  box-shadow: 0 0 4px rgba(0, 0, 0, 0.5);
-}
-
-.status-led-green {
-  background-color: #39ff14;
-  box-shadow: 0 0 8px #39ff14;
-}
-
-.status-led-red {
-  background-color: #ff073a;
-  box-shadow: 0 0 8px #ff073a;
-}
-
-
-

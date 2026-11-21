@@ -191,8 +191,11 @@ export default async function SharePage({ params }) {
     const popularityMeter = `[${'█'.repeat(filledPopularity)}${'░'.repeat(10 - filledPopularity)}]`;
 
     return (
-        <div className="flex flex-col gap-6 relative select-none">
-            <main className="retro-screen pixel-grid rounded-lg p-6 sm:p-8 flex flex-col gap-6">
+        <div className="min-h-screen bg-[#1c2419] text-retro-dark flex flex-col items-center justify-start p-3 sm:p-6 relative select-none">
+            <div className="fixed inset-0 pointer-events-none scanlines z-50 opacity-40" />
+            <div className="relative z-10 w-full max-w-[860px] my-4 sm:my-8">
+                <div className="flex flex-col gap-6 relative select-none">
+                    <main className="retro-screen pixel-grid rounded-lg p-6 sm:p-8 flex flex-col gap-6">
                 
                 {/* Nokia Screen Status Bar (Rich details on mobile, matches desktop sidebar icons) */}
                 <div className="flex justify-between items-center text-[8px] sm:text-[10px] font-pixel border-b-3 border-retro-dark pb-2 mb-2 select-none">
@@ -307,6 +310,8 @@ export default async function SharePage({ params }) {
                     </Link>
                 </div>
             </main>
+                </div>
+            </div>
         </div>
     );
 }

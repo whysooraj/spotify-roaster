@@ -1,51 +1,62 @@
-import { VT323, Press_Start_2P, Share_Tech_Mono } from "next/font/google";
+import { Plus_Jakarta_Sans, Space_Grotesk, VT323, Press_Start_2P, Share_Tech_Mono } from "next/font/google";
 import "./globals.css";
-import { LeftSidebar, RightSidebar } from "@/components/NokiaSidebars";
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+    subsets: ["latin"],
+    variable: "--font-modern-sans",
+    display: "swap",
+});
+
+const spaceGrotesk = Space_Grotesk({
+    subsets: ["latin"],
+    variable: "--font-modern-display",
+    display: "swap",
+});
 
 const vt323 = VT323({
     subsets: ["latin"],
     variable: "--font-heading",
     weight: "400",
+    display: "swap",
 });
 
 const pressStart2P = Press_Start_2P({
     subsets: ["latin"],
     variable: "--font-pixel",
     weight: "400",
+    display: "swap",
 });
 
 const shareTechMono = Share_Tech_Mono({
     subsets: ["latin"],
-    variable: "--font-plus-jakarta",
+    variable: "--font-mono",
     weight: "400",
+    display: "swap",
 });
 
 export const metadata = {
-    title: "Spotify Roaster - Nokia 3310 Edition",
-    description: "Get a brutal, pixelated roast based on your Spotify music taste. Nokia screen style.",
+    title: "Spotify Roaster | Your music taste has some explaining to do",
+    description: "Connect Spotify. Let us inspect your listening habits. Get a brutally personal roast based on the music you actually play.",
+    openGraph: {
+        title: "Spotify Roaster | Your music taste has some explaining to do",
+        description: "Connect Spotify. Let us inspect your listening habits. Get a brutally personal roast based on the music you actually play.",
+        type: "website",
+    },
+    twitter: {
+        card: "summary_large_image",
+        title: "Spotify Roaster | Your music taste has some explaining to do",
+        description: "Connect Spotify. Let us inspect your listening habits. Get a brutally personal roast based on the music you actually play.",
+    },
 };
 
 export default function RootLayout({ children }) {
     return (
-        <html lang="en" className={`${vt323.variable} ${pressStart2P.variable} ${shareTechMono.variable} h-full`}>
-            <body className="bg-retro-green text-retro-dark font-sans min-h-full selection:bg-retro-dark selection:text-retro-green">
-                <div className="relative min-h-screen flex flex-col items-center justify-start overflow-x-hidden p-4">
-                    {/* Retro CRT Scanlines & Screen Texture */}
-                    <div className="fixed inset-0 pointer-events-none scanlines z-50" />
-                    
-                    <div className="relative z-10 w-full max-w-[1400px] py-8 flex items-start justify-center gap-12 scale-[1.1] md:scale-[1.15] origin-top my-6">
-                        {/* Left Sidebar: Retro Signal Tower Indicator */}
-                        <LeftSidebar />
-
-                        {/* Central Main Content */}
-                        <div className="w-full max-w-[900px] flex flex-col gap-8 shrink">
-                            {children}
-                        </div>
-
-                        {/* Right Sidebar: Retro Battery Level Indicator */}
-                        <RightSidebar />
-                    </div>
-                </div>
+        <html
+            lang="en"
+            className={`${plusJakartaSans.variable} ${spaceGrotesk.variable} ${vt323.variable} ${pressStart2P.variable} ${shareTechMono.variable} h-full antialiased`}
+        >
+            <body className="bg-[#121212] text-[#f8f8f6] font-sans min-h-screen selection:bg-[#1db954] selection:text-[#121212] overflow-x-hidden">
+                {children}
             </body>
         </html>
     );

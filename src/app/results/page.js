@@ -758,14 +758,25 @@ function ResultsContent() {
 
 export default function ResultsPage() {
     return (
-        <Suspense fallback={
-            <div className="retro-screen pixel-grid rounded-lg p-10 flex flex-col items-center justify-center min-h-[400px] gap-6 text-center">
-                <div className="font-pixel text-xs animate-spin">⚡</div>
-                <h2 className="font-heading text-4xl uppercase">LOADING DATA...</h2>
+        <div className="min-h-screen bg-[#1c2419] text-retro-dark flex flex-col items-center justify-start p-3 sm:p-6 relative">
+            <div className="fixed inset-0 pointer-events-none scanlines z-50 opacity-40" />
+            <div className="relative z-10 w-full max-w-[860px] my-4 sm:my-8">
+                <div className="mb-4 flex items-center justify-between text-[9px] font-pixel select-none">
+                    <a href="/" className="hover:underline flex items-center gap-1.5 text-retro-dark bg-[#7aa12c]/40 px-2.5 py-1 border-2 border-retro-dark font-bold active:translate-y-0.5">
+                        ← RETURN TO ROASTER
+                    </a>
+                    <span className="opacity-75 font-mono text-[10px]">DOSSIER ARCHIVE // SECURE RESULT</span>
+                </div>
+                <Suspense fallback={
+                    <div className="retro-screen pixel-grid rounded-lg p-10 flex flex-col items-center justify-center min-h-[400px] gap-6 text-center">
+                        <div className="font-pixel text-xs animate-spin">⚡</div>
+                        <h2 className="font-heading text-4xl uppercase">LOADING DATA...</h2>
+                    </div>
+                }>
+                    <ResultsContent />
+                </Suspense>
             </div>
-        }>
-            <ResultsContent />
-        </Suspense>
+        </div>
     );
 }
 

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="100%" height="100%">
+  <rect width="128" height="128" rx="28" fill="#121212"/>
+  <!-- Outer Vinyl Disc Accent -->
+  <circle cx="64" cy="64" r="48" fill="#181818" stroke="#1db954" stroke-width="4"/>
+  <!-- Grooves -->
+  <circle cx="64" cy="64" r="38" fill="none" stroke="#1db954" stroke-width="2" stroke-opacity="0.35" stroke-dasharray="8 4"/>
+  <circle cx="64" cy="64" r="28" fill="none" stroke="#1db954" stroke-width="1.5" stroke-opacity="0.25"/>
+  <!-- Roasting Flame in the Center -->
+  <path d="M64 24 C68 38 82 52 82 68 C82 82 72 90 64 90 C56 90 46 82 46 68 C46 54 58 40 64 24 Z" fill="#ff4d00"/>
+  <!-- Inner Flame Core (Amber/Yellow) -->
+  <path d="M64 44 C67 52 74 62 74 72 C74 80 69 85 64 85 C59 85 54 80 54 72 C54 62 61 54 64 44 Z" fill="#ffb703"/>
+  <!-- Center Spindle hole -->
+  <circle cx="64" cy="74" r="5" fill="#121212"/>
+</svg>

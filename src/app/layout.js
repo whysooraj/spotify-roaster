@@ -37,6 +37,13 @@ const shareTechMono = Share_Tech_Mono({
 export const metadata = {
     title: "Spotify Roaster | Your music taste has some explaining to do",
     description: "Connect Spotify. Let us inspect your listening habits. Get a brutally personal roast based on the music you actually play.",
+    icons: {
+        icon: [
+            { url: "/favicon.svg", type: "image/svg+xml" }
+        ],
+        shortcut: "/favicon.svg",
+        apple: "/favicon.svg",
+    },
     openGraph: {
         title: "Spotify Roaster | Your music taste has some explaining to do",
         description: "Connect Spotify. Let us inspect your listening habits. Get a brutally personal roast based on the music you actually play.",

@@ -10,14 +10,17 @@ export async function GET(request, { params }) {
             return new Response('Roast card not found', { status: 404 });
         }
 
+        const { searchParams } = new URL(request.url);
+        const isDownload = searchParams.get('download') === '1' || searchParams.get('download') === 'true';
+
         const { spotify_user, title, roast_text, level, signals } = roast;
-        const { popularity, genres, vibe } = signals;
-        const topGenre = genres?.[0] || 'N/A';
+        const { popularity = 50, genres = [], vibe } = signals || {};
+        const topGenre = genres?.[0] || 'Eclectic';
 
         // Deterministic Archetype calculation matching pages
         let archetype = "CERTIFIED NPC";
         let rarityClass = "COMMON";
-        const hasGenre = (g) => genres?.some(genre => genre.toLowerCase().includes(g)) || false;
+        const hasGenre = (g) => genres?.some(genre => genre?.toLowerCase?.().includes(g)) || false;
 
         if (hasGenre('k-pop')) {
             archetype = "STAN TWITTER ARMY";
@@ -63,11 +66,19 @@ export async function GET(request, { params }) {
             rarityClass = "SKEPTICAL NOISE";
         }
 
-        // Truncate roast text to fit the image dimensions cleanly
-        const maxChar = 180;
-        const truncatedRoast = roast_text.length > maxChar 
-            ? roast_text.slice(0, maxChar) + '...' 
-            : roast_text;
+        // Clean truncated roast text for 1200x630 canvas
+        const safeRoastText = roast_text || "Your taste in music defies all known classifications.";
+        const maxChar = 240;
+        const truncatedRoast = safeRoastText.length > maxChar 
+            ? safeRoastText.slice(0, maxChar) + '...' 
+            : safeRoastText;
+
+        const headers = {
+            'Content-Type': 'image/png',
+        };
+        if (isDownload) {
+            headers['Content-Disposition'] = `attachment; filename="spotify-roast.png"`;
+        }
 
         return new ImageResponse(
             (
@@ -80,7 +91,7 @@ export async function GET(request, { params }) {
                         alignItems: 'center',
                         justifyContent: 'center',
                         backgroundColor: '#82bc23',
-                        padding: '30px',
+                        padding: '40px',
                         fontFamily: 'monospace',
                     }}
                 >
@@ -90,36 +101,38 @@ export async function GET(request, { params }) {
                             flexDirection: 'column',
                             width: '100%',
                             height: '100%',
-                            border: '8px solid #050a01',
-                            padding: '24px',
+                            border: '10px solid #050a01',
+                            padding: '36px',
                             backgroundColor: '#82bc23',
                             justifyContent: 'space-between',
                         }}
                     >
+                        {/* Status bar */}
                         <div
                             style={{
                                 display: 'flex',
                                 width: '100%',
                                 justifyContent: 'space-between',
-                                borderBottom: '3px solid #050a01',
-                                paddingBottom: '6px',
-                                fontSize: '12px',
+                                borderBottom: '4px solid #050a01',
+                                paddingBottom: '12px',
+                                fontSize: '18px',
                                 fontWeight: 'bold',
                                 color: '#050a01',
                             }}
                         >
-                            <span>⚡ NOKIA_ROAST</span>
-                            <span>[🔋]</span>
+                            <span>⚡ SPOTIFY ROASTER // OFFICIAL DOSSIER</span>
+                            <span>[🔋 91% BATTERY]</span>
                         </div>
 
+                        {/* Middle body */}
                         <div
                             style={{
                                 display: 'flex',
                                 flexDirection: 'column',
                                 flexGrow: 1,
                                 justifyContent: 'center',
-                                gap: '10px',
-                                padding: '10px 0',
+                                gap: '18px',
+                                padding: '20px 0',
                             }}
                         >
                             <div
@@ -129,52 +142,61 @@ export async function GET(request, { params }) {
                                     alignItems: 'center',
                                 }}
                             >
-                                <h2
-                                    style={{
-                                        fontSize: '28px',
-                                        fontWeight: '900',
-                                        color: '#050a01',
-                                        margin: 0,
-                                        textTransform: 'uppercase',
-                                    }}
-                                >
-                                    {archetype}
-                                </h2>
+                                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                                    <span style={{ fontSize: '14px', fontWeight: 'bold', color: '#050a01', textTransform: 'uppercase' }}>
+                                        SUBJECT: {spotify_user || 'MUSIC LOVER'}
+                                    </span>
+                                    <h2
+                                        style={{
+                                            fontSize: '44px',
+                                            fontWeight: '900',
+                                            color: '#050a01',
+                                            margin: 0,
+                                            textTransform: 'uppercase',
+                                            lineHeight: 1.1,
+                                        }}
+                                    >
+                                        {archetype}
+                                    </h2>
+                                </div>
                                 <span
                                     style={{
-                                        fontSize: '11px',
-                                        fontWeight: 'bold',
+                                        fontSize: '16px',
+                                        fontWeight: '900',
                                         color: '#82bc23',
                                         backgroundColor: '#050a01',
-                                        padding: '2px 8px',
+                                        padding: '6px 16px',
                                         textTransform: 'uppercase',
                                     }}
                                 >
                                     {rarityClass}
                                 </span>
                             </div>
+
                             <div
                                 style={{
                                     display: 'flex',
-                                    fontSize: '14px',
-                                    lineHeight: '1.5',
+                                    fontSize: '22px',
+                                    lineHeight: '1.45',
                                     color: '#050a01',
                                     fontWeight: 'bold',
-                                    border: '3px solid #050a01',
-                                    padding: '12px',
+                                    border: '4px solid #050a01',
+                                    padding: '22px',
+                                    backgroundColor: 'rgba(5, 10, 1, 0.05)',
                                 }}
                             >
                                 "{truncatedRoast}"
                             </div>
                         </div>
 
+                        {/* Footer statistics */}
                         <div
                             style={{
                                 display: 'flex',
                                 width: '100%',
-                                gap: '15px',
-                                borderTop: '3px dashed #050a01',
-                                paddingTop: '10px',
+                                gap: '20px',
+                                borderTop: '4px dashed #050a01',
+                                paddingTop: '16px',
                             }}
                         >
                             <div
@@ -182,14 +204,14 @@ export async function GET(request, { params }) {
                                     flex: 1,
                                     display: 'flex',
                                     flexDirection: 'column',
-                                    border: '3px solid #050a01',
-                                    padding: '8px',
+                                    border: '4px solid #050a01',
+                                    padding: '12px 16px',
                                 }}
                             >
-                                <span style={{ display: 'flex', fontSize: '9px', color: '#050a01', textTransform: 'uppercase', fontWeight: 'bold' }}>
+                                <span style={{ display: 'flex', fontSize: '12px', color: '#050a01', textTransform: 'uppercase', fontWeight: 'bold' }}>
                                     MAINSTREAM INDEX
                                 </span>
-                                <span style={{ display: 'flex', fontSize: '18px', color: '#050a01', fontWeight: 'extrabold', marginTop: '2px' }}>
+                                <span style={{ display: 'flex', fontSize: '28px', color: '#050a01', fontWeight: '900', marginTop: '2px' }}>
                                     {popularity}% Popular
                                 </span>
                             </div>
@@ -199,15 +221,32 @@ export async function GET(request, { params }) {
                                     flex: 1,
                                     display: 'flex',
                                     flexDirection: 'column',
-                                    border: '3px solid #050a01',
-                                    padding: '8px',
+                                    border: '4px solid #050a01',
+                                    padding: '12px 16px',
                                 }}
                             >
-                                <span style={{ display: 'flex', fontSize: '9px', color: '#050a01', textTransform: 'uppercase', fontWeight: 'bold' }}>
+                                <span style={{ display: 'flex', fontSize: '12px', color: '#050a01', textTransform: 'uppercase', fontWeight: 'bold' }}>
                                     PRIMARY GENRE
                                 </span>
-                                <span style={{ display: 'flex', fontSize: '16px', color: '#050a01', fontWeight: 'bold', marginTop: '2px', textTransform: 'uppercase' }}>
+                                <span style={{ display: 'flex', fontSize: '24px', color: '#050a01', fontWeight: '900', marginTop: '4px', textTransform: 'uppercase' }}>
                                     {topGenre}
+                                </span>
+                            </div>
+
+                            <div
+                                style={{
+                                    flex: 1,
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    border: '4px solid #050a01',
+                                    padding: '12px 16px',
+                                }}
+                            >
+                                <span style={{ display: 'flex', fontSize: '12px', color: '#050a01', textTransform: 'uppercase', fontWeight: 'bold' }}>
+                                    VERDICT
+                                </span>
+                                <span style={{ display: 'flex', fontSize: '24px', color: '#050a01', fontWeight: '900', marginTop: '4px', textTransform: 'uppercase' }}>
+                                    {level || 'MILDLY COOKED'}
                                 </span>
                             </div>
                         </div>
@@ -215,8 +254,9 @@ export async function GET(request, { params }) {
                 </div>
             ),
             {
-                width: 600,
-                height: 400,
+                width: 1200,
+                height: 630,
+                headers,
             }
         );
     } catch (error) {

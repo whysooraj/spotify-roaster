@@ -1,8 +1,13 @@
 // Offline fallback roast generator
-export function generateOfflineRoast(signals) {
-    const { popularity, genres, vibe, artistNames, trackNames, recentlyPlayed } = signals;
+export function generateOfflineRoast(signals = {}) {
+    const genres = Array.isArray(signals?.genres) ? signals.genres.filter(Boolean) : [];
+    const artistNames = Array.isArray(signals?.artistNames) ? signals.artistNames.filter(Boolean) : [];
+    const trackNames = Array.isArray(signals?.trackNames) ? signals.trackNames.filter(Boolean) : [];
+    const recentlyPlayed = Array.isArray(signals?.recentlyPlayed) ? signals.recentlyPlayed.filter(Boolean) : [];
+    const popularity = typeof signals?.popularity === 'number' ? signals.popularity : 50;
+    const vibe = signals?.vibe || { valence: 0.5, energy: 0.5, danceability: 0.5 };
 
-    if (signals.isEmptyAccount) {
+    if (signals?.isEmptyAccount) {
         return {
             title: "Ghost Account",
             roast: "You haven't listened to enough music for us to roast you. Go listen to something other than the voices in your head.",
@@ -25,7 +30,7 @@ export function generateOfflineRoast(signals) {
     }
 
     let genreRoast = "Your top genres are a disjointed mess.";
-    if (genres && genres.length > 0) {
+    if (genres.length > 0) {
         const topGenre = genres[0];
         const genreJokes = {
             pop: 'Basic. You listen to whatever the algorithms spoon-feed you on TikTok. You probably describe your music taste as "anything except country."',
@@ -42,34 +47,39 @@ export function generateOfflineRoast(signals) {
             country: 'Your playlist is just a collection of songs about trucks, beer, and a girl leaving. Very original.',
         };
 
-        const key = Object.keys(genreJokes).find(k => topGenre.toLowerCase().includes(k));
-        if (key) {
-            genreRoast = `Your obsession with "${topGenre}" says a lot: ${genreJokes[key]}`;
-        } else {
-            genreRoast = `Your top genre is "${topGenre}". It's a vibe, but mostly a warning sign to others.`;
+        if (typeof topGenre === 'string') {
+            const key = Object.keys(genreJokes).find(k => topGenre.toLowerCase().includes(k));
+            if (key) {
+                genreRoast = `Your obsession with "${topGenre}" says a lot: ${genreJokes[key]}`;
+            } else {
+                genreRoast = `Your top genre is "${topGenre}". It's a vibe, but mostly a warning sign to others.`;
+            }
         }
     }
 
     let vibeRoast = "";
     if (vibe) {
-        if (vibe.valence < 0.35) {
-            vibeRoast = "With an average valence (happiness score) of " + Math.round(vibe.valence * 100) + "%, who hurt you? Please look into therapy, or at least open a window.";
-        } else if (vibe.valence > 0.70) {
-            vibeRoast = "Your average valence is " + Math.round(vibe.valence * 100) + "%. You are annoyingly happy. It's exhausting.";
-        } else if (vibe.energy > 0.75) {
+        const valence = typeof vibe.valence === 'number' ? vibe.valence : 0.5;
+        const energy = typeof vibe.energy === 'number' ? vibe.energy : 0.5;
+
+        if (valence < 0.35) {
+            vibeRoast = "With an average valence (happiness score) of " + Math.round(valence * 100) + "%, who hurt you? Please look into therapy, or at least open a window.";
+        } else if (valence > 0.70) {
+            vibeRoast = "Your average valence is " + Math.round(valence * 100) + "%. You are annoyingly happy. It's exhausting.";
+        } else if (energy > 0.75) {
             vibeRoast = "Your playlist energy is through the roof. It feels like a panic attack set to a beat.";
-        } else if (vibe.energy < 0.40) {
+        } else if (energy < 0.40) {
             vibeRoast = "Your playlist energy is close to zero. Are you alive, or just sleeping with your eyes open?";
         }
     }
 
     let artistRoast = "";
-    if (artistNames && artistNames.length > 0) {
+    if (artistNames.length > 0) {
         artistRoast = `You spend way too much time listening to ${artistNames[0]} and ${artistNames[1] || 'other questionable choices'}. Please expand your horizons.`;
     }
 
     let recentRoast = "";
-    if (recentlyPlayed && recentlyPlayed.length > 0) {
+    if (recentlyPlayed.length > 0 && typeof recentlyPlayed[0] === 'string') {
         const recentTrack = recentlyPlayed[0].split(' by ')[0] || 'random loop';
         recentRoast = `Lately, you've been looping "${recentTrack}", meaning your current mood is just as questionable as your general taste.`;
     }
@@ -94,21 +104,26 @@ export function generateOfflineRoast(signals) {
     };
 }
 
-export async function generateAIRoast(signals, customApiKey = null) {
+export async function generateAIRoast(signals = {}, customApiKey = null) {
     const apiKey = customApiKey || process.env.GEMINI_API_KEY;
     if (!apiKey) {
         // Return fallback if key not configured
         return generateOfflineRoast(signals);
     }
 
-    const { popularity, genres, vibe, artistNames, trackNames, recentlyPlayed } = signals;
+    const genres = Array.isArray(signals?.genres) ? signals.genres.filter(Boolean) : [];
+    const artistNames = Array.isArray(signals?.artistNames) ? signals.artistNames.filter(Boolean) : [];
+    const trackNames = Array.isArray(signals?.trackNames) ? signals.trackNames.filter(Boolean) : [];
+    const recentlyPlayed = Array.isArray(signals?.recentlyPlayed) ? signals.recentlyPlayed.filter(Boolean) : [];
+    const popularity = typeof signals?.popularity === 'number' ? signals.popularity : 50;
+    const vibe = signals?.vibe || { valence: 0.5, energy: 0.5, danceability: 0.5 };
 
-    const topArtistsStr = artistNames.slice(0, 6).join(', ');
-    const topTracksStr = trackNames.slice(0, 6).join(', ');
-    const topGenresStr = genres.slice(0, 3).join(', ');
-    const recentlyPlayedStr = recentlyPlayed && recentlyPlayed.length > 0 ? recentlyPlayed.slice(0, 5).join(', ') : 'None';
+    const topArtistsStr = artistNames.slice(0, 6).join(', ') || 'Eclectic Artists';
+    const topTracksStr = trackNames.slice(0, 6).join(', ') || 'Various Tracks';
+    const topGenresStr = genres.slice(0, 3).join(', ') || 'Mixed';
+    const recentlyPlayedStr = recentlyPlayed.length > 0 ? recentlyPlayed.slice(0, 5).join(', ') : 'None';
 
-    const isEmpty = signals.isEmptyAccount;
+    const isEmpty = Boolean(signals?.isEmptyAccount);
     const prompt = `You are a brutal, witty, sarcastic AI stand-up comedian. 
 Analyze the user's Spotify music taste and write a savage but funny roast of their personality and life choices.
 Keep it strictly under 120 words. Format it as a single paragraph. Make it sound modern, using internet humor and slang, but very sharp.
@@ -120,9 +135,9 @@ Top Genres: ${topGenresStr}
 Recently Played: ${recentlyPlayedStr}
 Average Track Popularity (0-100, where 100 is billboard mainstream): ${popularity}
 Audio Vibe Details:
-- Happiness (valence) from 0 to 1: ${vibe ? vibe.valence.toFixed(2) : 'unknown'}
-- Energy from 0 to 1: ${vibe ? vibe.energy.toFixed(2) : 'unknown'}
-- Danceability from 0 to 1: ${vibe ? vibe.danceability.toFixed(2) : 'unknown'}
+- Happiness (valence) from 0 to 1: ${typeof vibe?.valence === 'number' ? vibe.valence.toFixed(2) : '0.50'}
+- Energy from 0 to 1: ${typeof vibe?.energy === 'number' ? vibe.energy.toFixed(2) : '0.50'}
+- Danceability from 0 to 1: ${typeof vibe?.danceability === 'number' ? vibe.danceability.toFixed(2) : '0.50'}
 
 Provide your response in JSON format with these exact keys:
 "title": a short witty title/label describing their taste (e.g. "TikTok Algorithmic NPC")
@@ -160,9 +175,9 @@ Response MUST be valid JSON. Begin JSON directly with { and end with }. Do not i
         if (jsonText) {
             const result = JSON.parse(jsonText.trim());
             return {
-                title: result.title,
-                roast: result.roast,
-                level: result.level,
+                title: result.title || 'The Mystery Listener',
+                roast: result.roast || 'Your taste defies all known musical classifications.',
+                level: result.level || 'UNCLASSIFIED',
                 isOffline: false
             };
         } else {

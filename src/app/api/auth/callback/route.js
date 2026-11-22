@@ -6,6 +6,25 @@ import { NextResponse } from 'next/server';
 export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const code = searchParams.get('code');
+    const state = searchParams.get('state');
+    const errorParam = searchParams.get('error');
+
+    // Handle user cancellation or Spotify error parameter
+    if (errorParam) {
+        console.warn('Spotify authorization error:', errorParam);
+        const baseUrl = new URL(request.url).origin;
+        return NextResponse.redirect(`${baseUrl}/?error=${encodeURIComponent(errorParam)}`);
+    }
+
+    // CSRF State parameter validation
+    const storedState = request.cookies.get('spotify_auth_state')?.value;
+    if (!state || !storedState || state !== storedState) {
+        console.error('OAuth state mismatch: received', state, 'expected', storedState);
+        return NextResponse.json(
+            { error: 'Invalid or missing OAuth state parameter. CSRF verification failed.' },
+            { status: 403 }
+        );
+    }
 
     if (!code) {
         return NextResponse.json({ error: 'Authorization code missing' }, { status: 400 });
@@ -16,12 +35,11 @@ export async function GET(request) {
         const tokens = await exchangeCodeForTokens(code);
         const accessToken = tokens.access_token;
 
-        // 2. Fetch User Profile, Top Artists, and Top Tracks with fallback for 403 premium restrictions
+        // 2. Fetch User Profile, Top Artists, and Top Tracks with robust fallbacks
         let profile = { display_name: 'Broke NPC', id: 'broke_npc', images: [] };
-        let artists = [];
-        let tracks = [];
-        let recentlyPlayed = [];
-        let isPremiumRestricted = false;
+        let rawArtists = [];
+        let rawTracks = [];
+        let rawRecentlyPlayed = [];
 
         try {
             profile = await fetchSpotifyApi('me', accessToken);
@@ -30,45 +48,54 @@ export async function GET(request) {
         }
 
         try {
-            artists = await getTopArtists(accessToken, 15);
+            rawArtists = await getTopArtists(accessToken, 15);
         } catch (e) {
             console.error('Failed to fetch top artists:', e);
         }
 
         try {
-            tracks = await getTopTracks(accessToken, 15);
+            rawTracks = await getTopTracks(accessToken, 15);
         } catch (e) {
             console.error('Failed to fetch top tracks:', e);
         }
 
         try {
-            recentlyPlayed = await getRecentlyPlayedTracks(accessToken, 15);
+            rawRecentlyPlayed = await getRecentlyPlayedTracks(accessToken, 15);
         } catch (e) {
             console.error('Failed to fetch recently played:', e);
         }
 
+        const artists = (Array.isArray(rawArtists) ? rawArtists : []).filter(Boolean);
+        const tracks = (Array.isArray(rawTracks) ? rawTracks : []).filter(Boolean);
+        const recentlyPlayed = (Array.isArray(rawRecentlyPlayed) ? rawRecentlyPlayed : []).filter(Boolean);
+
         // Handle case where account is brand new or empty
-        let isEmptyAccount = false;
-        if (artists.length === 0 && tracks.length === 0) {
-            isEmptyAccount = true;
-        }
+        const isEmptyAccount = artists.length === 0 && tracks.length === 0;
 
         // 3. Fetch Audio Features for top tracks
-        const trackIds = tracks.map(t => t.id).filter(id => id);
-        const audioFeatures = await getAudioFeatures(accessToken, trackIds);
+        const trackIds = tracks.map(t => t?.id).filter(Boolean);
+        const audioFeatures = trackIds.length > 0 ? await getAudioFeatures(accessToken, trackIds) : [];
 
-        // 4. Compute Signals
+        // 4. Compute Signals with comprehensive null safety
         // A. Popularity
         let totalPopularity = 0;
-        tracks.forEach(t => totalPopularity += t.popularity);
-        const avgPopularity = tracks.length > 0 ? Math.round(totalPopularity / tracks.length) : 50;
+        let validPopularityTracks = 0;
+        tracks.forEach(t => {
+            if (t && typeof t.popularity === 'number') {
+                totalPopularity += t.popularity;
+                validPopularityTracks++;
+            }
+        });
+        const avgPopularity = validPopularityTracks > 0 ? Math.round(totalPopularity / validPopularityTracks) : 50;
 
-        // B. Genres
+        // B. Genres (defend against missing, non-array, or sparse genres)
         const genreCounts = {};
         artists.forEach(artist => {
-            if (artist.genres) {
+            if (artist && Array.isArray(artist.genres)) {
                 artist.genres.forEach(g => {
-                    genreCounts[g] = (genreCounts[g] || 0) + 1;
+                    if (g && typeof g === 'string') {
+                        genreCounts[g] = (genreCounts[g] || 0) + 1;
+                    }
                 });
             }
         });
@@ -80,8 +107,8 @@ export async function GET(request) {
         let totalValence = 0, totalEnergy = 0, totalDanceability = 0;
         let validFeaturesCount = 0;
 
-        audioFeatures.forEach(feat => {
-            if (feat) {
+        (Array.isArray(audioFeatures) ? audioFeatures : []).forEach(feat => {
+            if (feat && typeof feat.valence === 'number' && typeof feat.energy === 'number' && typeof feat.danceability === 'number') {
                 totalValence += feat.valence;
                 totalEnergy += feat.energy;
                 totalDanceability += feat.danceability;
@@ -99,10 +126,18 @@ export async function GET(request) {
             danceability: 0.5,
         };
 
-        const artistNames = artists.map(a => a.name);
-        const trackNames = tracks.map(t => t.name);
-        const recentlyPlayedNames = recentlyPlayed.map(item => `${item.track.name} by ${item.track.artists.map(a => a.name).join(', ')}`);
- 
+        const artistNames = artists.map(a => a?.name).filter(Boolean);
+        const trackNames = tracks.map(t => t?.name).filter(Boolean);
+        const recentlyPlayedNames = recentlyPlayed
+            .filter(item => item?.track?.name)
+            .map(item => {
+                const trackName = item.track.name;
+                const trackArtists = Array.isArray(item.track.artists)
+                    ? item.track.artists.filter(a => a?.name).map(a => a.name).join(', ')
+                    : 'Unknown Artist';
+                return `${trackName} by ${trackArtists || 'Unknown'}`;
+            });
+
         const signals = {
             popularity: avgPopularity,
             genres: sortedGenres,
@@ -116,32 +151,34 @@ export async function GET(request) {
         // 5. Generate Roast
         const roastResult = await generateAIRoast(signals);
 
-        // 6. Save Roast to Database
+        // 6. Save Roast to Database with safe mapping
         const savedRoast = await saveRoast({
-            spotify_user: profile.display_name || profile.id,
-            user_avatar: profile.images?.[0]?.url || null,
+            spotify_user: profile?.display_name || profile?.id || 'Spotify Listener',
+            user_avatar: profile?.images?.[0]?.url || null,
             signals,
-            title: roastResult.title,
-            roast_text: roastResult.roast,
-            level: roastResult.level,
+            title: roastResult.title || 'The Mystery Listener',
+            roast_text: roastResult.roast || 'Your taste defies all logic and comprehension.',
+            level: roastResult.level || 'UNCLASSIFIED',
             is_premium_restricted: false,
             is_offline: roastResult.isOffline || false,
-            // Store top lists for rendering on the results page
+            // Store top lists for rendering on results and share pages
             top_artists: artists.slice(0, 5).map(a => ({
-                name: a.name,
-                genres: a.genres.slice(0, 2),
-                image: a.images?.[0]?.url || null
+                name: a?.name || 'Unknown Artist',
+                genres: Array.isArray(a?.genres) ? a.genres.filter(Boolean).slice(0, 2) : [],
+                image: a?.images?.[0]?.url || null
             })),
             top_tracks: tracks.slice(0, 5).map(t => ({
-                name: t.name,
-                artist: t.artists.map(art => art.name).join(', '),
-                image: t.album?.images?.[0]?.url || null
+                name: t?.name || 'Unknown Track',
+                artist: Array.isArray(t?.artists) ? t.artists.filter(art => art?.name).map(art => art.name).join(', ') : 'Unknown Artist',
+                image: t?.album?.images?.[0]?.url || null
             }))
         });
 
-        // 7. Redirect to results page
+        // 7. Clear state cookie and redirect to results page
         const baseUrl = new URL(request.url).origin;
-        return NextResponse.redirect(`${baseUrl}/results?id=${savedRoast.id}`);
+        const redirectResponse = NextResponse.redirect(`${baseUrl}/results?id=${savedRoast.id}`);
+        redirectResponse.cookies.delete('spotify_auth_state');
+        return redirectResponse;
 
     } catch (error) {
         console.error('Spotify OAuth Callback Error:', error);

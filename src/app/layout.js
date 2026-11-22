@@ -39,10 +39,12 @@ export const metadata = {
     description: "Connect Spotify. Let us inspect your listening habits. Get a brutally personal roast based on the music you actually play.",
     icons: {
         icon: [
-            { url: "/favicon.svg", type: "image/svg+xml" }
+            { url: "/favicon.ico", sizes: "any" },
+            { url: "/icon.png", type: "image/png" },
+            { url: "/favicon.svg", type: "image/svg+xml" },
         ],
-        shortcut: "/favicon.svg",
-        apple: "/favicon.svg",
+        shortcut: "/favicon.ico",
+        apple: "/apple-touch-icon.png",
     },
     openGraph: {
         title: "Spotify Roaster | Your music taste has some explaining to do",

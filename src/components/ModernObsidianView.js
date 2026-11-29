@@ -5,37 +5,56 @@ import Link from 'next/link';
 import { playBeep } from '@/lib/sound';
 
 export function calculateArchetype(signals) {
-    const { popularity = 50, genres = [], vibe } = signals || {};
-    const hasGenre = (g) => genres?.some(genre => genre?.toLowerCase?.().includes(g)) || false;
+    const { popularity = 50, genres = [], vibe, trackNames = [], artistNames = [] } = signals || {};
+    const hasGenre = (g) => genres?.some(genre => genre?.toLowerCase?.().includes(g.toLowerCase())) || false;
+    const hasArtist = (a) => artistNames?.some(artist => artist?.toLowerCase?.().includes(a.toLowerCase())) || false;
 
-    if (hasGenre('k-pop')) {
-        return { archetype: "STAN TWITTER ARMY", rarity: "1.5%", rarityClass: "MYTHIC OBSESSION" };
-    } else if (hasGenre('metal') || hasGenre('punk')) {
-        return { archetype: "BOOMER ROCK DEFENDER", rarity: "3.8%", rarityClass: "VINTAGE CRINGE" };
-    } else if (hasGenre('techno') || hasGenre('house') || hasGenre('trance') || hasGenre('edm')) {
-        return { archetype: "PERPETUAL RAVER", rarity: "2.9%", rarityClass: "NEON VIBE" };
-    } else if (hasGenre('classical') || hasGenre('orchestral') || hasGenre('soundtrack')) {
-        return { archetype: "ORCHESTRAL VILLAIN", rarity: "1.2%", rarityClass: "LEGENDARY PLOTTER" };
-    } else if (hasGenre('jazz') || hasGenre('blues')) {
-        return { archetype: "JAZZ APOLOGIST", rarity: "2.3%", rarityClass: "OFF-BEAT ELITIST" };
-    } else if (hasGenre('lofi') || hasGenre('chill')) {
-        return { archetype: "STUDY VIBE PROCRUSTINATOR", rarity: "4.7%", rarityClass: "STUDY NPC" };
-    } else if (hasGenre('country') || hasGenre('bluegrass')) {
-        return { archetype: "BOOT SCOOTIN' AUX DRIFTER", rarity: "3.1%", rarityClass: "COUNTRY COUSIN" };
-    } else if (hasGenre('rap') || hasGenre('hip hop') || hasGenre('trap')) {
+    if (hasGenre('k-pop') || hasGenre('j-pop') || hasGenre('anime')) {
+        return { archetype: "STAN TWITTER BRIGADE", rarity: "1.5%", rarityClass: "MYTHIC OBSESSION" };
+    } else if (hasGenre('shoegaze') || hasGenre('dream pop') || hasGenre('slowcore')) {
+        return { archetype: "DISTORTION SADBOI", rarity: "1.9%", rarityClass: "MYTHIC GLOOM" };
+    } else if (hasGenre('hyperpop') || hasGenre('glitchcore')) {
+        return { archetype: "ADHD AUDIO TERRORIST", rarity: "1.1%", rarityClass: "SONIC ANARCHY" };
+    } else if (hasGenre('bedroom pop') || hasGenre('indie surf')) {
+        return { archetype: "SWEATER WEATHER CLICHE", rarity: "3.4%", rarityClass: "COFFEE SHOP VINTAGE" };
+    } else if (hasGenre('emo') || hasGenre('midwest emo') || hasGenre('screamo')) {
+        return { archetype: "MIDWEST EMO SURVIVOR", rarity: "2.4%", rarityClass: "NOSTALGIC TRAUMA" };
+    } else if (hasGenre('metal') || hasGenre('deathcore') || hasGenre('metalcore')) {
+        return { archetype: "BLAST-BEAT ENTHUSIAST", rarity: "3.2%", rarityClass: "HEAVY ROTATION" };
+    } else if (hasGenre('punk') || hasGenre('post-punk') || hasGenre('grunge')) {
+        return { archetype: "ANTI-SOCIETY REBEL", rarity: "2.8%", rarityClass: "VINTAGE CRINGE" };
+    } else if (hasGenre('techno') || hasGenre('house') || hasGenre('trance') || hasGenre('drum and bass') || hasGenre('edm') || hasGenre('dubstep')) {
+        return { archetype: "PERPETUAL 4AM RAVER", rarity: "2.9%", rarityClass: "NEON VIBE" };
+    } else if (hasGenre('classical') || hasGenre('orchestral') || hasGenre('soundtrack') || hasGenre('score')) {
+        return { archetype: "ORCHESTRAL MONOLOGUER", rarity: "1.2%", rarityClass: "LEGENDARY PLOTTER" };
+    } else if (hasGenre('jazz') || hasGenre('blues') || hasGenre('bossa nova')) {
+        return { archetype: "TIME SIGNATURE SNOB", rarity: "2.3%", rarityClass: "OFF-BEAT ELITIST" };
+    } else if (hasGenre('lofi') || hasGenre('chill') || hasGenre('ambient')) {
+        return { archetype: "CHILL-BEATS STUDY ZOMBIE", rarity: "4.7%", rarityClass: "STUDY NPC" };
+    } else if (hasGenre('country') || hasGenre('bluegrass') || hasGenre('americana') || hasGenre('folk')) {
+        return { archetype: "BOOT-SCOOTIN' AUX DRIFTER", rarity: "3.1%", rarityClass: "COUNTRY COUSIN" };
+    } else if (hasGenre('reggaeton') || hasGenre('latin') || hasGenre('afrobeats')) {
+        return { archetype: "SUMMER CARNIVAL ADDICT", rarity: "2.6%", rarityClass: "TROPICAL FEVER" };
+    } else if (hasGenre('rap') || hasGenre('hip hop') || hasGenre('trap') || hasGenre('drill')) {
         return { archetype: "AUX CORD DICTATOR", rarity: "5.2%", rarityClass: "BASS CHASER" };
+    } else if (hasGenre('r&b') || hasGenre('soul') || hasGenre('neo soul')) {
+        return { archetype: "LATE NIGHT SIMP", rarity: "3.7%", rarityClass: "VELVET HEARTBREAK" };
+    } else if (popularity < 35) {
+        return { archetype: "UNDERGROUND RADIATOR SNOB", rarity: "3.0%", rarityClass: "LEGENDARY SHAME" };
     } else if (popularity < 45) {
-        return { archetype: "INDIE POSER", rarity: "4.2%", rarityClass: "LEGENDARY SHAME" };
+        return { archetype: "PITCHFORK REVIEW WORSHIPPER", rarity: "4.2%", rarityClass: "OBSCURE PRETENSION" };
     } else if (vibe && vibe.energy > 0.75 && vibe.valence < 0.35) {
         return { archetype: "MUSICALLY FERAL", rarity: "1.8%", rarityClass: "MYTHIC DANGER" };
     } else if (vibe && vibe.valence < 0.35 && vibe.energy < 0.35) {
         return { archetype: "EMOTIONAL SUPPORT DJ", rarity: "3.5%", rarityClass: "UNCOMMON VIBE" };
+    } else if (vibe && vibe.valence > 0.75 && vibe.energy > 0.75) {
+        return { archetype: "MANIC SUNSHINE HYPERACTIVE", rarity: "2.7%", rarityClass: "CHAOTIC JOY" };
     } else if (genres && genres.length > 1 && genres[0]?.includes('pop') && (genres[1]?.includes('metal') || genres[1]?.includes('rock'))) {
-        return { archetype: "GENRE WHIPLASH", rarity: "2.1%", rarityClass: "RARE WHIPLASH" };
+        return { archetype: "GENRE WHIPLASH SYNDROME", rarity: "2.1%", rarityClass: "RARE WHIPLASH" };
     } else if (popularity > 82) {
         return { archetype: "ALGORITHM'S FAVORITE CHILD", rarity: "8.4%", rarityClass: "UNCOMMON POPULAR" };
     } else {
-        return { archetype: "UNCATEGORIZABLE", rarity: "5.6%", rarityClass: "SKEPTICAL NOISE" };
+        return { archetype: "SONIC HYPOCRITE", rarity: "5.6%", rarityClass: "SKEPTICAL NOISE" };
     }
 }
 

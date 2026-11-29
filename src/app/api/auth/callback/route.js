@@ -1,4 +1,4 @@
-import { exchangeCodeForTokens, getTopArtists, getTopTracks, getAudioFeatures, fetchSpotifyApi, getRecentlyPlayedTracks } from '@/lib/spotify';
+import { exchangeCodeForTokens, getTopArtists, getTopTracks, getAudioFeatures, fetchSpotifyApi, getRecentlyPlayedTracks, setCachedToken, getCachedToken } from '@/lib/spotify';
 import { generateAIRoast } from '@/lib/roaster';
 import { saveRoast } from '@/lib/db';
 import { NextResponse } from 'next/server';
@@ -31,9 +31,22 @@ export async function GET(request) {
     }
 
     try {
-        // 1. Exchange authorization code for access token
-        const tokens = await exchangeCodeForTokens(code);
-        const accessToken = tokens.access_token;
+        // 1. Exchange authorization code for access token or use cached token
+        const cachedSession = request.cookies.get('spotify_session_id')?.value;
+        let tokens = null;
+        let accessToken = null;
+
+        if (cachedSession) {
+            const cached = getCachedToken(cachedSession);
+            if (cached) {
+                accessToken = cached.accessToken;
+            }
+        }
+
+        if (!accessToken) {
+            tokens = await exchangeCodeForTokens(code);
+            accessToken = tokens.access_token;
+        }
 
         // 2. Fetch User Profile, Top Artists, and Top Tracks with robust fallbacks
         let profile = { display_name: 'Broke NPC', id: 'broke_npc', images: [] };
@@ -174,10 +187,28 @@ export async function GET(request) {
             }))
         });
 
-        // 7. Clear state cookie and redirect to results page
+        // 7. Store session in cookie and cache token, clear state cookie, and redirect to results page
         const baseUrl = new URL(request.url).origin;
         const redirectResponse = NextResponse.redirect(`${baseUrl}/results?id=${savedRoast.id}`);
         redirectResponse.cookies.delete('spotify_auth_state');
+
+        // Session caching
+        const sessionId = cachedSession || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2));
+        if (tokens) {
+            setCachedToken(sessionId, tokens);
+        }
+        if (profile?.id) {
+            setCachedToken(`user:${profile.id}`, tokens || { access_token: accessToken, expires_in: 3600 });
+        }
+
+        redirectResponse.cookies.set('spotify_session_id', sessionId, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'lax',
+            path: '/',
+            maxAge: 60 * 60 * 24 * 7, // 7 days
+        });
+
         return redirectResponse;
 
     } catch (error) {

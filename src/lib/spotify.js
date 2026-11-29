@@ -38,7 +38,8 @@ export function getCachedToken(key) {
     if (!entry) return null;
 
     if (Date.now() > entry.expiresAt) {
-        // Expired
+        // Expired - purge from cache
+        tokenCache.delete(key);
         return null;
     }
     return entry;

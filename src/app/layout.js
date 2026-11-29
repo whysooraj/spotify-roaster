@@ -1,4 +1,4 @@
-import { Plus_Jakarta_Sans, Space_Grotesk, VT323, Press_Start_2P, Share_Tech_Mono } from "next/font/google";
+import { Plus_Jakarta_Sans, Space_Grotesk, Share_Tech_Mono } from "next/font/google";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -10,20 +10,6 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 const spaceGrotesk = Space_Grotesk({
     subsets: ["latin"],
     variable: "--font-modern-display",
-    display: "swap",
-});
-
-const vt323 = VT323({
-    subsets: ["latin"],
-    variable: "--font-heading",
-    weight: "400",
-    display: "swap",
-});
-
-const pressStart2P = Press_Start_2P({
-    subsets: ["latin"],
-    variable: "--font-pixel",
-    weight: "400",
     display: "swap",
 });
 
@@ -62,7 +48,7 @@ export default function RootLayout({ children }) {
     return (
         <html
             lang="en"
-            className={`${plusJakartaSans.variable} ${spaceGrotesk.variable} ${vt323.variable} ${pressStart2P.variable} ${shareTechMono.variable} h-full antialiased`}
+            className={`${plusJakartaSans.variable} ${spaceGrotesk.variable} ${shareTechMono.variable} h-full antialiased`}
         >
             <body className="bg-[#121212] text-[#f8f8f6] font-sans min-h-screen selection:bg-[#1db954] selection:text-[#121212] overflow-x-hidden">
                 {children}

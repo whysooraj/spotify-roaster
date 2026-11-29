@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { playBeep } from '@/lib/sound';
 
 // 4 Interactive Sample Personas for the 5-second product preview
 const SAMPLE_PERSONAS = [
@@ -87,9 +86,6 @@ const MANUAL_PRESETS = [
 export default function LandingPage() {
     const router = useRouter();
 
-    // Mode state: 'modern' (SSS-Tier Product Landing) vs 'nokia' (Retro 3310 Mode)
-    const [viewMode, setViewMode] = useState('modern');
-
     // Broke aux & loading state
     const [manualArtists, setManualArtists] = useState('');
     const [loading, setLoading] = useState(false);
@@ -99,75 +95,7 @@ export default function LandingPage() {
     const [activePersonaIndex, setActivePersonaIndex] = useState(0);
     const persona = SAMPLE_PERSONAS[activePersonaIndex];
 
-    // Sound and Retro settings
-    const [soundMuted, setSoundMuted] = useState(false);
-    const [activeNokiaTab, setActiveNokiaTab] = useState('spotify'); // 'spotify' | 'manual'
-    const [showDevConfig, setShowDevConfig] = useState(false);
-
-    useEffect(() => {
-        if (typeof window !== 'undefined') {
-            const savedSound = window.localStorage.getItem('sound_muted') === 'true';
-            setSoundMuted(savedSound);
-
-            const savedMode = window.localStorage.getItem('roast_view_mode');
-            if (savedMode === 'nokia' || savedMode === 'modern') {
-                setViewMode(savedMode);
-            }
-        }
-    }, []);
-
-    const toggleSound = () => {
-        const nextState = !soundMuted;
-        setSoundMuted(nextState);
-        if (typeof window !== 'undefined' && window.localStorage) {
-            window.localStorage.setItem('sound_muted', String(nextState));
-        }
-        if (!nextState) {
-            playBeep('success');
-        }
-    };
-
-    const handleSwitchMode = (mode) => {
-        setViewMode(mode);
-        playBeep('click');
-        if (typeof window !== 'undefined' && window.localStorage) {
-            window.localStorage.setItem('roast_view_mode', mode);
-        }
-    };
-
-    // Keyboard support for Nokia mode
-    useEffect(() => {
-        if (viewMode !== 'nokia') return;
-
-        const handleKeyDown = (e) => {
-            if (document.activeElement && document.activeElement.tagName === 'INPUT') {
-                return;
-            }
-            if (e.key === '1') {
-                e.preventDefault();
-                playBeep('success');
-                if (activeNokiaTab === 'spotify') {
-                    handleConnectSpotify();
-                } else {
-                    handleManualSubmit();
-                }
-            } else if (e.key === '2') {
-                e.preventDefault();
-                playBeep('click');
-                setActiveNokiaTab((prev) => (prev === 'spotify' ? 'manual' : 'spotify'));
-            } else if (e.key === '3') {
-                e.preventDefault();
-                playBeep('click');
-                setShowDevConfig((prev) => !prev);
-            }
-        };
-
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [viewMode, activeNokiaTab, manualArtists]);
-
     const handleConnectSpotify = () => {
-        playBeep('success');
         setLoading(true);
         setLoadingMessage('Authorizing with Spotify...');
         window.location.href = '/api/auth/login';
@@ -176,11 +104,9 @@ export default function LandingPage() {
     const handleManualSubmit = async (e) => {
         if (e) e.preventDefault();
         if (!manualArtists.trim()) {
-            playBeep('error');
             return;
         }
 
-        playBeep('click');
         setLoading(true);
         setLoadingMessage('Diagnosing musical damage...');
 
@@ -196,23 +122,19 @@ export default function LandingPage() {
 
             const data = await res.json();
             if (data && data.id) {
-                playBeep('success');
                 router.push(`/results?id=${data.id}`);
             } else {
-                playBeep('error');
                 setLoading(false);
                 alert(data?.error || 'Failed to generate roast');
             }
         } catch (err) {
             console.error('Manual roast error:', err);
-            playBeep('error');
             setLoading(false);
             alert('Error creating roast. Please check your network.');
         }
     };
 
     const applyPreset = (presetText) => {
-        playBeep('click');
         setManualArtists(presetText);
     };
 
@@ -223,7 +145,7 @@ export default function LandingPage() {
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
                     {/* Brand Identifier */}
                     <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-full bg-[#181818] border border-zinc-700/80 flex items-center justify-center shrink-0 shadow-xs group cursor-pointer" onClick={() => playBeep('click')}>
+                        <div className="w-9 h-9 rounded-full bg-[#181818] border border-zinc-700/80 flex items-center justify-center shrink-0 shadow-xs group cursor-pointer">
                             {/* Vinyl Record Center Glyphs */}
                             <div className="w-5 h-5 rounded-full bg-[#1db954] flex items-center justify-center group-hover:scale-105 transition-transform">
                                 <div className="w-2 h-2 rounded-full bg-[#121212]"></div>
@@ -241,42 +163,8 @@ export default function LandingPage() {
                         </div>
                     </div>
 
-                    {/* Central Mode Switcher Toggle (Modern Culture vs Nokia 3310) */}
-                    <div className="inline-flex p-1 bg-[#181818] border border-zinc-800 rounded-full text-xs font-medium">
-                        <button
-                            type="button"
-                            onClick={() => handleSwitchMode('modern')}
-                            className={`px-3.5 py-1.5 rounded-full transition-all duration-150 flex items-center gap-1.5 ${
-                                viewMode === 'modern'
-                                    ? 'bg-[#1db954] text-black font-bold shadow-xs'
-                                    : 'text-zinc-400 hover:text-white'
-                            }`}
-                        >
-                            <span>Modern Culture</span>
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => handleSwitchMode('nokia')}
-                            className={`px-3.5 py-1.5 rounded-full transition-all duration-150 flex items-center gap-1.5 ${
-                                viewMode === 'nokia'
-                                    ? 'bg-[#7aa12c] text-[#050a01] font-bold shadow-xs font-mono'
-                                    : 'text-zinc-400 hover:text-white font-mono'
-                            }`}
-                        >
-                            <span>Nokia 3310</span>
-                        </button>
-                    </div>
-
                     {/* Right Action Group */}
                     <div className="flex items-center gap-2 sm:gap-3">
-                        <button
-                            type="button"
-                            onClick={toggleSound}
-                            title={soundMuted ? "Enable sound effects" : "Mute sound effects"}
-                            className="p-2 text-zinc-400 hover:text-white hover:bg-[#1f1f1f] border border-zinc-800 rounded-lg text-xs font-mono transition-colors"
-                        >
-                            {soundMuted ? 'MUTE' : 'BEEP: ON'}
-                        </button>
 
                         <a
                             href="https://github.com/whysooraj/spotify-roaster"
@@ -304,21 +192,8 @@ export default function LandingPage() {
                 </div>
             </header>
 
-            {/* Mode Banner notification if in Nokia Mode */}
-            {viewMode === 'nokia' && (
-                <div className="bg-[#1a2417] border-b border-[#2d3f27] px-4 py-2 text-center text-xs font-mono text-[#9dc490] flex items-center justify-center gap-3">
-                    <span>📟 RETRO NOKIA 3310 MODE ACTIVE</span>
-                    <button
-                        onClick={() => handleSwitchMode('modern')}
-                        className="underline font-bold text-[#ffaa00] hover:text-[#ffc14d]"
-                    >
-                        Switch back to Modern Culture UI
-                    </button>
-                </div>
-            )}
 
             {/* MAIN CONTENT CONTAINER */}
-            {viewMode === 'modern' ? (
                 /* ========================================================================= */
                 /* SSS-TIER MODERN MUSIC CULTURE PRODUCT LANDING PAGE                        */
                 /* ========================================================================= */
@@ -477,7 +352,6 @@ export default function LandingPage() {
                                         <button
                                             key={p.id}
                                             onClick={() => {
-                                                playBeep('click');
                                                 setActivePersonaIndex(idx);
                                             }}
                                             className={`px-4 py-2 rounded-full text-xs font-medium transition-all ${
@@ -815,34 +689,6 @@ export default function LandingPage() {
                     </section>
 
 
-                    {/* SECTION 6: NOKIA 3310 INTERACTIVE CALLOUT BANNER */}
-                    <section className="py-16 bg-[#141b12] border-b border-[#2d3f27]">
-                        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                            <div className="flex flex-col md:flex-row items-center justify-between gap-8 bg-[#1a2417] border-2 border-[#384e31] p-8 sm:p-10 rounded-2xl shadow-xl">
-                                <div className="flex flex-col max-w-xl text-left">
-                                    <div className="inline-flex items-center gap-2 text-xs font-mono font-bold text-[#7aa12c] uppercase mb-2">
-                                        <span>📟 NOSTALGIA MODE</span>
-                                    </div>
-                                    <h3 className="text-2xl sm:text-3xl font-extrabold text-[#d2e8cb] tracking-tight mb-2 font-mono">
-                                        Prefer the indestructible Nokia 3310 edition?
-                                    </h3>
-                                    <p className="text-sm text-[#8ca883] leading-relaxed font-mono">
-                                        Experience the full roast through an authentic 2001 monochrome green LCD screen, monophonic chiptune beeps, GSM signal bars, and tactile numeric keypad shortcuts.
-                                    </p>
-                                </div>
-
-                                <button
-                                    type="button"
-                                    onClick={() => handleSwitchMode('nokia')}
-                                    className="bg-[#7aa12c] hover:bg-[#8bb633] text-[#050a01] font-mono font-extrabold text-sm uppercase px-8 py-4 rounded-xl border-3 border-[#050a01] shadow-[4px_4px_0px_0px_#050a01] active:translate-x-1 active:translate-y-1 transition-all shrink-0"
-                                >
-                                    SWITCH TO NOKIA MODE →
-                                </button>
-                            </div>
-                        </div>
-                    </section>
-
-
                     {/* SECTION 7: FAQ & DATA SAFETY */}
                     <section className="py-20 bg-[#121212]">
                         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -881,188 +727,13 @@ export default function LandingPage() {
                                 <div className="p-6 bg-[#181818] rounded-xl border border-zinc-800">
                                     <h4 className="text-base font-bold text-white mb-2">Is this open source?</h4>
                                     <p className="text-sm text-zinc-400 leading-relaxed">
-                                        Yes! The entire application, roaster engine, and retro synthesizer are available on GitHub. Zero tracking cookies, zero advertising networks.
+                                        Yes! The entire application and roaster engine are available on GitHub. Zero tracking cookies, zero advertising networks.
                                     </p>
                                 </div>
                             </div>
                         </div>
                     </section>
                 </main>
-            ) : (
-                /* ========================================================================= */
-                /* RETRO NOKIA 3310 HANDHELD EMULATOR MODE                                   */
-                /* ========================================================================= */
-                <main className="flex-1 flex flex-col items-center justify-center p-4 sm:p-8 bg-[#0c110d] min-h-[calc(100vh-4rem)]">
-                    
-                    {/* Retro CRT Scanlines Overlay */}
-                    <div className="fixed inset-0 pointer-events-none scanlines z-50 opacity-40" />
-
-                    <div className="w-full max-w-[460px] bg-[#1a2318] border-4 border-[#2b3827] shadow-[0_20px_50px_rgba(0,0,0,0.8)] rounded-[28px] sm:rounded-[36px] p-3 sm:p-5 flex flex-col gap-3 my-4 select-none">
-                        
-                        {/* Top Speaker Earpiece & Branding */}
-                        <div className="flex flex-col items-center gap-1.5 pt-1">
-                            <div className="w-12 sm:w-16 h-1.5 bg-[#0e140d] rounded-full" />
-                            <span className="font-mono text-[9px] sm:text-[10px] tracking-[0.3em] text-[#73856e] font-black uppercase">
-                                NOKIA 3310 • SPOTIFY
-                            </span>
-                        </div>
-
-                        {/* LCD Screen Display Container */}
-                        <div className="bg-[#7aa12c] p-2.5 sm:p-3.5 rounded-xl border-4 border-[#161d14] shadow-inner relative">
-                            
-                            <main className="retro-screen pixel-grid rounded-lg p-3 sm:p-4 flex flex-col gap-2">
-                                
-                                {/* Nokia Status Bar */}
-                                <div className="flex justify-between items-center text-[8px] sm:text-[9px] font-pixel border-b-2 border-retro-dark pb-1.5 mb-1">
-                                    <div className="flex items-center gap-1 font-bold">
-                                        <span>📶▄▆█░</span>
-                                        <span>GSM-900</span>
-                                    </div>
-                                    <span className="font-bold tracking-widest">
-                                        {loading ? 'CONNECTING...' : 'STANDBY'}
-                                    </span>
-                                    <div className="flex items-center gap-1">
-                                        <span>100%</span>
-                                        <span>🔋[█████]</span>
-                                    </div>
-                                </div>
-
-                                {/* Banner */}
-                                <div className="text-center border-b-2 border-retro-dark pb-2 mb-2">
-                                    <h1 className="font-heading text-4xl sm:text-5xl uppercase tracking-tighter leading-none text-retro-dark">
-                                        SPOTI-ROASTER
-                                    </h1>
-                                    <p className="text-[8px] sm:text-[9px] font-pixel uppercase tracking-widest text-retro-dark mt-1">
-                                        YOUR TASTE IS ON TRIAL
-                                    </p>
-                                </div>
-
-                                {/* Mode Select Tabs */}
-                                <div className="flex gap-1.5 mb-2">
-                                    <button
-                                        onClick={() => { playBeep('click'); setActiveNokiaTab('spotify'); }}
-                                        className={`flex-1 py-1 text-[8px] font-pixel border-2 border-retro-dark transition-colors ${
-                                            activeNokiaTab === 'spotify' ? 'bg-retro-dark text-retro-green font-bold' : 'bg-transparent text-retro-dark'
-                                        }`}
-                                    >
-                                        [1] SPOTIFY OAUTH
-                                    </button>
-                                    <button
-                                        onClick={() => { playBeep('click'); setActiveNokiaTab('manual'); }}
-                                        className={`flex-1 py-1 text-[8px] font-pixel border-2 border-retro-dark transition-colors ${
-                                            activeNokiaTab === 'manual' ? 'bg-retro-dark text-retro-green font-bold' : 'bg-transparent text-retro-dark'
-                                        }`}
-                                    >
-                                        [2] BROKE AUX
-                                    </button>
-                                </div>
-
-                                {activeNokiaTab === 'spotify' ? (
-                                    <div className="flex flex-col gap-2.5">
-                                        <div className="border border-retro-dark p-2 text-[9px] sm:text-[10px] font-bold leading-tight bg-retro-dark/5">
-                                            WARNING: CONNECTING SPOTIFY GIVES OUR AI DIRECT ACCESS TO ALL YOUR GUILTY PLEASURES.
-                                        </div>
-
-                                        <button
-                                            onClick={handleConnectSpotify}
-                                            disabled={loading}
-                                            className="retro-button-primary w-full py-2.5 sm:py-3 text-[10px] sm:text-[11px] font-pixel"
-                                        >
-                                            {loading ? 'ANALYZING...' : '⚡ CONNECT SPOTIFY'}
-                                        </button>
-                                    </div>
-                                ) : (
-                                    <form onSubmit={handleManualSubmit} className="flex flex-col gap-2">
-                                        <span className="text-[8px] font-pixel font-bold">TYPE TOP 3-5 ARTISTS:</span>
-                                        <input
-                                            type="text"
-                                            value={manualArtists}
-                                            onChange={(e) => setManualArtists(e.target.value)}
-                                            placeholder="e.g. Taylor Swift, Radiohead, Drake"
-                                            className="retro-input text-xs py-1.5 px-2 bg-retro-dark/5 placeholder-retro-dark/40"
-                                        />
-                                        <button
-                                            type="submit"
-                                            disabled={loading || !manualArtists.trim()}
-                                            className="retro-button-primary w-full py-2 text-[9px] font-pixel mt-1"
-                                        >
-                                            {loading ? 'BURNING AUX...' : '🔥 ROAST ARTISTS'}
-                                        </button>
-                                    </form>
-                                )}
-
-                                {/* Dev Config Dropdown */}
-                                <div className="mt-2 pt-2 border-t border-dashed border-retro-dark/40 flex justify-between items-center text-[7px] font-pixel">
-                                    <button
-                                        onClick={() => { playBeep('click'); setShowDevConfig(prev => !prev); }}
-                                        className="hover:underline"
-                                    >
-                                        {showDevConfig ? '[-] HIDE CONFIG' : '[+] AUDIO CFG'}
-                                    </button>
-                                    <span>KEYBOARD: 1 / 2 / 3</span>
-                                </div>
-
-                                {showDevConfig && (
-                                    <div className="p-2 border border-retro-dark bg-retro-dark/5 text-[8px] font-mono flex justify-between items-center">
-                                        <span>CHIPTUNE AUDIO:</span>
-                                        <button
-                                            onClick={toggleSound}
-                                            className="retro-button px-2 py-0.5 text-[7px]"
-                                        >
-                                            {soundMuted ? 'MUTED' : 'ENABLED'}
-                                        </button>
-                                    </div>
-                                )}
-                            </main>
-                        </div>
-
-                        {/* Physical Keypad */}
-                        <div className="flex flex-col gap-2 pt-1 pb-2 px-2">
-                            <div className="flex justify-between items-center px-4">
-                                <button
-                                    onClick={() => { playBeep('click'); setActiveNokiaTab(prev => prev === 'spotify' ? 'manual' : 'spotify'); }}
-                                    className="bg-[#2a3627] hover:bg-[#344230] text-[#9bb095] text-[9px] font-pixel px-3 py-1.5 rounded-lg border-2 border-[#161d14] shadow active:translate-y-0.5"
-                                >
-                                    MODE
-                                </button>
-                                <div className="w-16 h-3 bg-[#131a12] rounded-full border border-[#2e3b2b]" />
-                                <button
-                                    onClick={() => handleSwitchMode('modern')}
-                                    className="bg-[#2a3627] hover:bg-[#344230] text-[#ffaa00] text-[9px] font-pixel px-3 py-1.5 rounded-lg border-2 border-[#161d14] shadow active:translate-y-0.5"
-                                >
-                                    EXIT
-                                </button>
-                            </div>
-
-                            <div className="grid grid-cols-3 gap-1.5 pt-1 max-w-[280px] mx-auto w-full">
-                                <button
-                                    onClick={() => {
-                                        playBeep('success');
-                                        if (activeNokiaTab === 'spotify') handleConnectSpotify();
-                                        else handleManualSubmit();
-                                    }}
-                                    className="bg-[#232d20] hover:bg-[#2c3929] text-[#8fa289] font-pixel text-[10px] py-2 rounded-md border border-[#141b12] text-center active:translate-y-0.5 shadow"
-                                >
-                                    1 <span className="text-[7px] block opacity-60">START</span>
-                                </button>
-                                <button
-                                    onClick={() => { playBeep('click'); setActiveNokiaTab(prev => prev === 'spotify' ? 'manual' : 'spotify'); }}
-                                    className="bg-[#232d20] hover:bg-[#2c3929] text-[#8fa289] font-pixel text-[10px] py-2 rounded-md border border-[#141b12] text-center active:translate-y-0.5 shadow"
-                                >
-                                    2 <span className="text-[7px] block opacity-60">TAB</span>
-                                </button>
-                                <button
-                                    onClick={() => { playBeep('click'); setShowDevConfig(prev => !prev); }}
-                                    className="bg-[#232d20] hover:bg-[#2c3929] text-[#8fa289] font-pixel text-[10px] py-2 rounded-md border border-[#141b12] text-center active:translate-y-0.5 shadow"
-                                >
-                                    3 <span className="text-[7px] block opacity-60">CFG</span>
-                                </button>
-                            </div>
-                        </div>
-
-                    </div>
-                </main>
-            )}
 
             {/* Global Footer */}
             <footer className="w-full bg-[#0a0a0a] border-t border-zinc-800/80 py-12 text-zinc-400 text-xs">
@@ -1075,12 +746,6 @@ export default function LandingPage() {
                     </div>
 
                     <div className="flex items-center gap-6 font-mono text-[11px]">
-                        <button
-                            onClick={() => handleSwitchMode(viewMode === 'modern' ? 'nokia' : 'modern')}
-                            className="hover:text-white transition-colors underline"
-                        >
-                            Toggle {viewMode === 'modern' ? 'Nokia 3310 Mode' : 'Modern Culture Mode'}
-                        </button>
                         <a
                             href="https://github.com/whysooraj/spotify-roaster"
                             target="_blank"

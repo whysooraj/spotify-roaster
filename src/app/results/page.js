@@ -3,48 +3,7 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { playBeep } from '@/lib/sound';
-import ModernObsidianView, { calculateArchetype, calculateTasteScore } from '@/components/ModernObsidianView';
-
-function TypewriterText({ text }) {
-    const [displayedText, setDisplayedText] = useState('');
-    
-    useEffect(() => {
-        if (!text) return;
-        let index = 0;
-        const interval = setInterval(() => {
-            setDisplayedText((prev) => prev + text.charAt(index));
-            index += 1;
-            if (index >= text.length) {
-                clearInterval(interval);
-            }
-        }, 15);
-        
-        return () => clearInterval(interval);
-    }, [text]);
-
-    return <span>{displayedText}</span>;
-}
-
-function VibeProgress({ label, value, minText, maxText }) {
-    const barsCount = 10;
-    const filledCount = Math.round(value * barsCount);
-    const meterStr = `[${'█'.repeat(filledCount)}${'░'.repeat(barsCount - filledCount)}]`;
-
-    return (
-        <div className="flex flex-col gap-1 w-full text-xs">
-            <div className="flex justify-between font-bold">
-                <span className="uppercase">{label}</span>
-                <span>{Math.round(value * 100)}%</span>
-            </div>
-            <div className="font-mono text-base tracking-widest">{meterStr}</div>
-            <div className="flex justify-between text-[9px] uppercase font-bold tracking-wider opacity-85 mt-0.5">
-                <span>{minText}</span>
-                <span>{maxText}</span>
-            </div>
-        </div>
-    );
-}
+import ModernObsidianView from '@/components/ModernObsidianView';
 
 function ResultsContent() {
     const searchParams = useSearchParams();
@@ -57,42 +16,6 @@ function ResultsContent() {
     const [regenerating, setRegenerating] = useState(false);
     const [error, setError] = useState('');
     const [loadingStage, setLoadingStage] = useState(0);
-    const [showEvidence, setShowEvidence] = useState(false);
-    const [showNerdMode, setShowNerdMode] = useState(false);
-    const [revealStep, setRevealStep] = useState(0);
-    const [viewMode, setViewMode] = useState('modern');
-    const [toast, setToast] = useState('');
-
-    const showToastMessage = (msg) => {
-        setToast(msg);
-        setTimeout(() => setToast(''), 3500);
-    };
-
-    const formatPunchlines = (text) => {
-        if (!text) return "";
-        return text
-            .split(/(?<=[.!?])\s+/)
-            .map(s => s.trim().toUpperCase())
-            .filter(s => s.length > 0)
-            .join('\n\n');
-    };
-
-    useEffect(() => {
-        if (typeof window !== 'undefined') {
-            const savedMode = window.localStorage.getItem('roast_view_mode');
-            if (savedMode === 'nokia' || savedMode === 'modern') {
-                setViewMode(savedMode);
-            }
-        }
-    }, []);
-
-    const handleSwitchMode = (mode) => {
-        setViewMode(mode);
-        playBeep('click');
-        if (typeof window !== 'undefined') {
-            window.localStorage.setItem('roast_view_mode', mode);
-        }
-    };
 
     useEffect(() => {
         if (!roastId) {
@@ -109,87 +32,25 @@ function ResultsContent() {
                 const data = await res.json();
                 setRoastData(data);
                 
-                // Dispatch initial state linking
-                window.dispatchEvent(new CustomEvent('roast-status', { detail: 'connecting' }));
-
                 // Progressive reveal stages
                 let stage = 0;
                 const interval = setInterval(() => {
                     stage += 1;
                     setLoadingStage(stage);
-                    if (stage < 4) {
-                        playBeep('beep');
-                        if (stage === 1) {
-                            window.dispatchEvent(new CustomEvent('roast-status', { detail: 'connecting' }));
-                        } else if (stage === 2 || stage === 3) {
-                            window.dispatchEvent(new CustomEvent('roast-status', { detail: 'transferring' }));
-                        }
-                    } else {
+                    if (stage >= 3) {
                         clearInterval(interval);
-                        playBeep('success');
-                        window.dispatchEvent(new CustomEvent('roast-status', { detail: 'completed' }));
                         setLoading(false);
                     }
-                }, 800);
+                }, 600);
             } catch (err) {
                 console.error(err);
                 setError(err.message);
-                playBeep('error');
                 setLoading(false);
             }
         }
 
         fetchRoast();
     }, [roastId, router]);
-
-    // Staged reveal sequence
-    useEffect(() => {
-        if (!loading && roastData) {
-            let step = 0;
-            const revealInterval = setInterval(() => {
-                step += 1;
-                setRevealStep(step);
-                if (step === 3) {
-                    playBeep('success');
-                } else if (step <= 4) {
-                    playBeep('click');
-                } else {
-                    clearInterval(revealInterval);
-                }
-            }, 600);
-            return () => clearInterval(revealInterval);
-        }
-    }, [loading, roastData]);
-
-    // Tactile Keyboard Hotkeys (Active in Nokia mode)
-    useEffect(() => {
-        const handleKeyDown = (e) => {
-            if (loading || !roastData || revealStep < 4) return;
-            if (document.activeElement && document.activeElement.tagName === 'INPUT') {
-                return;
-            }
-            if (e.key === '1') {
-                e.preventDefault();
-                playBeep('click');
-                handleDownloadImage();
-            } else if (e.key === '2') {
-                e.preventDefault();
-                playBeep('click');
-                handleShare();
-            } else if (e.key === '3') {
-                e.preventDefault();
-                playBeep('click');
-                setShowEvidence(prev => !prev);
-            } else if (e.key === '4') {
-                e.preventDefault();
-                playBeep('click');
-                setShowNerdMode(prev => !prev);
-            }
-        };
-
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [loading, roastData, revealStep]);
 
     const handleAIRoast = async () => {
         if (!apiKey.trim()) {
@@ -217,7 +78,6 @@ function ResultsContent() {
 
             const updatedData = await res.json();
             setRoastData(updatedData);
-            showToastMessage('Roast updated with custom AI brutality!');
         } catch (err) {
             console.error(err);
             alert(err.message);
@@ -226,497 +86,55 @@ function ResultsContent() {
         }
     };
 
-    const handleShare = async () => {
-        if (!roastData) return;
-        
-        const shareUrl = `${window.location.origin}/share/${roastId}`;
-        const title = `Spotify Roaster - ${roastData.spotify_user || 'Music Lover'} is "${roastData.title}"`;
-        const text = `SpotifyRoaster judged my music taste and called me "${roastData.title}"!\n\n"${roastData.roast_text}"\n\nSee how cooked your taste is:`;
-
-        if (navigator.share) {
-            try {
-                await navigator.share({
-                    title: title,
-                    text: text,
-                    url: shareUrl,
-                });
-                return;
-            } catch (err) {
-                if (err.name !== 'AbortError') {
-                    console.warn('Web Share failed, fallback to clipboard:', err);
-                } else {
-                    return;
-                }
-            }
-        }
-
-        if (navigator.clipboard) {
-            try {
-                await navigator.clipboard.writeText(`${text}\n${shareUrl}`);
-                showToastMessage('Roast link copied to clipboard!');
-            } catch (err) {
-                console.error('Failed to copy:', err);
-                prompt('Copy this link to share:', shareUrl);
-            }
-        } else {
-            prompt('Copy this link to share:', shareUrl);
-        }
-    };
-
-    const handleDownloadImage = () => {
-        if (!roastData) return;
-        const link = document.createElement('a');
-        link.href = `/api/og/${roastId}?download=1`;
-        link.download = `spotify-roast.png`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        showToastMessage('Downloading roast card...');
-    };
-
     if (loading) {
         const stagesText = [
-            "CONNECTING TO CENTRAL AUX ENGINE...",
-            "ACQUIRING TASTE PROFILE...",
-            "CALCULATING MAINSTREAM LEVEL AND METERING GENRES...",
-            "GENERATING MUSIC CRIMINAL DOSSIER..."
+            "Connecting to Spotify listening history...",
+            "Analyzing top artists and genre clusters...",
+            "Measuring mainstream index and repetition loops...",
+            "Generating personalized algorithmic roast..."
         ];
-        const progressBars = [
-            "[██░░░░░░░░] 20%",
-            "[█████░░░░░] 50%",
-            "[████████░░] 80%",
-            "[██████████] 100%"
-        ];
-
-        let statusBarText = "CONNECTING...";
-        let batteryLevelText = "98% LIFE";
-        if (loadingStage === 1) {
-            statusBarText = "ANALYZING...";
-            batteryLevelText = "95% LIFE";
-        } else if (loadingStage === 2) {
-            statusBarText = "PROCESSING...";
-            batteryLevelText = "93% LIFE";
-        } else if (loadingStage >= 3) {
-            statusBarText = "DOSSIER BUILD...";
-            batteryLevelText = "91% LIFE";
-        }
 
         return (
-            <div className="flex flex-col gap-4 relative select-none">
-                <main className="retro-screen pixel-grid rounded-lg p-6 sm:p-8 flex flex-col gap-4">
-                    {/* Nokia Screen Status Bar */}
-                    <div className="flex justify-between items-center text-[8px] sm:text-[10px] font-pixel border-b-3 border-retro-dark pb-2 select-none">
-                        <div className="flex items-center gap-1.5">
-                            <span className="lg:hidden font-bold">📶▄▆█░</span>
-                            <span className="hidden lg:inline">📶</span>
-                            <span>GSM-900</span>
-                        </div>
-                        <span className="font-bold tracking-widest">{statusBarText}</span>
-                        <div className="flex items-center gap-1.5">
-                            <span>{batteryLevelText}</span>
-                            <span className="lg:hidden font-bold">🔋[█████]</span>
-                            <span className="hidden lg:inline">🔋</span>
-                        </div>
-                    </div>
-
-                    <div className="flex flex-col gap-6 text-center select-none py-16">
-                        <div className="font-pixel text-[8px] animate-pulse">⚡ NOKIA 3310 SCANNER</div>
-                        <div className="flex flex-col gap-2 w-full max-w-md mx-auto">
-                            <span className="font-mono text-xs uppercase block font-bold text-retro-dark">
-                                {stagesText[loadingStage] || "COMPILING..."}
-                            </span>
-                            <span className="font-mono text-base tracking-widest block text-retro-dark font-black">
-                                {progressBars[loadingStage] || "[░░░░░░░░░░] 0%"}
-                            </span>
-                        </div>
-                    </div>
-                </main>
+            <div className="bg-[#181818] border border-zinc-800 rounded-2xl p-12 flex flex-col items-center justify-center min-h-[400px] gap-6 text-center">
+                <div className="w-10 h-10 rounded-full border-2 border-[#1db954] border-t-transparent animate-spin"></div>
+                <div className="flex flex-col gap-2">
+                    <h2 className="text-lg font-bold tracking-tight text-white font-mono">
+                        {stagesText[loadingStage] || "Analyzing listening history..."}
+                    </h2>
+                    <span className="text-xs text-zinc-400 font-mono">
+                        Stage {loadingStage + 1} of 4
+                    </span>
+                </div>
             </div>
         );
     }
 
     if (error) {
         return (
-            <div className="retro-screen pixel-grid rounded-lg p-10 flex flex-col items-center justify-center text-center gap-6">
-                <span className="font-pixel text-4xl">⚠️</span>
-                <h2 className="font-heading text-4xl uppercase text-red-700">EXECUTION FAILED</h2>
-                <p className="text-sm font-bold max-w-sm">{error}</p>
+            <div className="bg-[#181818] border border-zinc-800 rounded-2xl p-10 flex flex-col items-center justify-center text-center gap-6">
+                <span className="text-4xl">⚠️</span>
+                <h2 className="text-2xl font-bold uppercase text-red-400 font-mono">EXECUTION FAILED</h2>
+                <p className="text-sm text-zinc-300 max-w-sm">{error}</p>
                 <button 
                     onClick={() => router.push('/')} 
-                    className="retro-button px-6 py-2 text-xs"
+                    className="px-6 py-2.5 bg-[#1db954] hover:bg-[#1ed760] text-black font-bold text-xs rounded-full uppercase transition-colors"
                 >
-                    GO BACK HOME
+                    Go Back Home
                 </button>
             </div>
         );
     }
 
-    // Modern Obsidian Culture Card View
-    if (viewMode === 'modern') {
-        return (
-            <ModernObsidianView
-                roastId={roastId}
-                roastData={roastData}
-                isOwner={true}
-                viewMode={viewMode}
-                onSwitchMode={handleSwitchMode}
-                apiKey={apiKey}
-                setApiKey={setApiKey}
-                onAIRoast={handleAIRoast}
-                regenerating={regenerating}
-            />
-        );
-    }
-
-    // Nokia 3310 Retro View
-    const { spotify_user, user_avatar, signals = {}, title, roast_text, level, is_offline, top_artists = [], top_tracks = [] } = roastData;
-    const { popularity = 50, genres = [], vibe } = signals;
-    const { archetype, rarity, rarityClass } = calculateArchetype(signals);
-    const tasteScore = calculateTasteScore(popularity, vibe);
-
-    const filledScore = Math.round(tasteScore / 10);
-    const scoreMeter = `[${'█'.repeat(filledScore)}${'░'.repeat(10 - filledScore)}]`;
-    const filledPopularity = Math.round(popularity / 10);
-    const popularityMeter = `[${'█'.repeat(filledPopularity)}${'░'.repeat(10 - filledPopularity)}]`;
-
     return (
-        <div className="flex flex-col gap-4 relative select-none">
-            {toast && (
-                <div className="fixed bottom-6 right-6 z-50 bg-[#050a01] text-[#7aa12c] border-2 border-[#7aa12c] px-4 py-2 font-pixel text-[9px] shadow-lg">
-                    {toast}
-                </div>
-            )}
-
-            {/* View Mode Switcher Header */}
-            <div className="flex items-center justify-between pb-2 border-b-2 border-retro-dark">
-                <Link
-                    href="/"
-                    onClick={() => playBeep('click')}
-                    className="hover:underline flex items-center gap-1 text-retro-dark font-pixel text-[8px] font-bold"
-                >
-                    ← BACK
-                </Link>
-
-                <div className="inline-flex p-0.5 bg-retro-dark/10 border-2 border-retro-dark font-pixel text-[8px]">
-                    <button
-                        type="button"
-                        onClick={() => handleSwitchMode('modern')}
-                        className="px-2 py-0.5 hover:bg-retro-dark hover:text-retro-green transition-colors font-sans font-bold"
-                    >
-                        OBSIDIAN
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => handleSwitchMode('nokia')}
-                        className="px-2 py-0.5 bg-retro-dark text-retro-green font-bold"
-                    >
-                        NOKIA 3310
-                    </button>
-                </div>
-            </div>
-
-            <main className="retro-screen pixel-grid rounded-lg p-6 sm:p-8 flex flex-col gap-4">
-                
-                {/* Nokia Screen Status Bar */}
-                <div className="flex justify-between items-center text-[8px] sm:text-[10px] font-pixel border-b-3 border-retro-dark pb-2 select-none">
-                    <div className="flex items-center gap-1.5">
-                        <span className="lg:hidden font-bold">📶▄▆█░</span>
-                        <span className="hidden lg:inline">📶</span>
-                        <span>GSM-900</span>
-                    </div>
-                    <span className="font-bold tracking-widest">ROAST COMPLETE</span>
-                    <div className="flex items-center gap-1.5">
-                        <span>91% LIFE</span>
-                        <span className="lg:hidden font-bold">🔋[█████]</span>
-                        <span className="hidden lg:inline">🔋</span>
-                    </div>
-                </div>
-
-                <div className="flex justify-between items-center text-[7px] font-pixel border border-dashed border-retro-dark/30 px-2 py-1 bg-retro-dark/5 select-none animate-pulse">
-                    <span>⚠️ ATTENTION: ANALYSIS CONSUMED 9% BATTERY LIFE</span>
-                    <span>VIEW: RETRO 3310</span>
-                </div>
-
-                {/* Profile Header */}
-                <div className="flex flex-col sm:flex-row justify-between items-center gap-4 border-b-3 border-retro-dark pb-4 mt-1">
-                    <div className="flex items-center gap-4">
-                        {user_avatar ? (
-                            <img src={user_avatar} alt="Avatar" className="w-12 h-12 rounded-none border-3 border-retro-dark object-cover" />
-                        ) : (
-                            <div className="w-12 h-12 border-3 border-retro-dark flex items-center justify-center font-heading text-3xl font-black retro-inverse">
-                                {spotify_user ? spotify_user[0].toUpperCase() : 'U'}
-                            </div>
-                        )}
-                        <div className="flex flex-col text-left">
-                            <span className="font-heading text-3xl font-normal leading-none uppercase">{spotify_user || 'Music Lover'}</span>
-                            <span className="text-[10px] uppercase font-pixel tracking-wide mt-1">
-                                TASTE STATUS: TRAGIC
-                            </span>
-                        </div>
-                    </div>
-                    <button 
-                        onClick={() => { playBeep('click'); router.push('/'); }}
-                        onMouseEnter={() => playBeep('click')}
-                        className="retro-button px-4 py-2 text-[8px]"
-                    >
-                        DISCONNECT
-                    </button>
-                </div>
-
-                {/* Visual Peaks sequence */}
-                <div className="flex flex-col gap-2">
-                    {/* Visual Peak 1: IDENTITY CARD */}
-                    {revealStep >= 1 && (
-                        <section className="border-3 border-retro-dark py-4 px-5 text-left bg-retro-green/10 flex flex-col gap-1 animate-fade-in">
-                            <span className="bg-retro-dark text-retro-green font-pixel text-[8px] uppercase px-1.5 py-0.5 self-start tracking-wider font-bold">
-                                TASTE ARCHETYPE
-                            </span>
-                            <h2 className="font-heading text-5xl sm:text-6xl uppercase leading-none font-black mt-0.5">
-                                {archetype}
-                            </h2>
-                            <div className="flex gap-2 font-mono text-[10px] text-retro-dark/85 mt-0.5 uppercase font-black">
-                                <span>{rarity} OF USERS</span>
-                                <span>·</span>
-                                <span>{rarityClass}</span>
-                            </div>
-                        </section>
-                    )}
-
-                    {/* Visual Peak 2: TASTE SCORE */}
-                    {revealStep >= 2 && (
-                        <section className="border-3 border-retro-dark py-2 px-5 text-center bg-retro-green/15 flex flex-col items-center animate-fade-in">
-                            <span className="bg-retro-dark text-retro-green font-pixel text-[8px] uppercase px-1.5 py-0.5 tracking-wider font-bold">
-                                TASTE SCORE
-                            </span>
-                            <div className="flex items-center gap-2 mt-0.5">
-                                <span className="font-heading text-6xl sm:text-7xl leading-none font-black tracking-tighter">
-                                    {tasteScore}
-                                </span>
-                                <span className="font-heading text-base font-black text-retro-dark/50 leading-none">
-                                    / 100
-                                </span>
-                            </div>
-                            <span className="font-mono text-xs tracking-widest">{scoreMeter}</span>
-                        </section>
-                    )}
-
-                    {/* Visual Peak 3: THE JUDGMENT */}
-                    {revealStep >= 3 && (
-                        <section className="border-3 border-retro-dark flex flex-col bg-retro-dark text-retro-green font-mono select-none overflow-hidden mt-2 animate-fade-in">
-                            <div className="bg-retro-dark text-retro-green px-3 py-1 flex justify-between items-center border-b-3 border-retro-dark font-pixel text-[7px] sm:text-[8px]">
-                                <span>┌ JUDGMENT ─────────────────┐</span>
-                                <span>NOKIA</span>
-                            </div>
-                            
-                            <div className="p-4 flex flex-col gap-3 text-left">
-                                <div className="text-[9px] opacity-75 font-bold">
-                                    &gt; LOADING HUMILIATION ENGINE...<br />
-                                    &gt; RESULT:
-                                </div>
-                                
-                                <p className="text-retro-green text-lg sm:text-xl tracking-wide border-t border-retro-green/20 pt-4 whitespace-pre-line leading-[1.4] font-black max-w-[85%] sm:max-w-[75%]">
-                                    <TypewriterText text={formatPunchlines(roast_text)} />
-                                </p>
-                            </div>
-                            <div className="bg-retro-dark py-1 text-[7px] font-pixel border-t-3 border-retro-dark text-center opacity-60">
-                                └─────────────────────────┘
-                            </div>
-                        </section>
-                    )}
-
-                    {/* Visual Peak 4: SHARE YOUR FAILURE */}
-                    {revealStep >= 4 && (
-                        <section className="border-3 border-retro-dark p-6 flex flex-col items-center gap-4 text-center bg-retro-green/10 mt-2 animate-fade-in">
-                            <div className="flex flex-col items-center gap-1 mb-1">
-                                <span className="font-heading text-2xl uppercase tracking-wider">SEND THIS FAILURE TO SOMEONE.</span>
-                                <span className="text-xs font-bold uppercase text-retro-dark/70">LET THEM JUDGE YOUR TASTE.</span>
-                            </div>
-                            <div className="flex flex-col items-center gap-3 w-full justify-center">
-                                <button 
-                                    onClick={() => { playBeep('click'); handleDownloadImage(); }}
-                                    onMouseEnter={() => playBeep('click')}
-                                    className="bg-retro-dark text-retro-green border-3 border-retro-dark hover:bg-retro-green hover:text-retro-dark px-8 py-5 w-full text-center font-heading text-2xl sm:text-3xl uppercase transition-colors"
-                                >
-                                    [1] DOWNLOAD ROAST CARD
-                                </button>
-                                <button 
-                                    onClick={() => { playBeep('click'); handleShare(); }}
-                                    onMouseEnter={() => playBeep('click')}
-                                    className="text-retro-dark hover:underline font-bold text-xs uppercase tracking-wider"
-                                >
-                                    [2] SHARE ROAST LINK →
-                                </button>
-                            </div>
-                        </section>
-                    )}
-                </div>
-
-                {/* Collapsible Evidence Section */}
-                {revealStep >= 4 && (
-                    <div className="flex flex-col gap-2 w-full mt-4 animate-fade-in">
-                        <button
-                            onClick={() => { playBeep('click'); setShowEvidence(!showEvidence); }}
-                            onMouseEnter={() => playBeep('click')}
-                            className="retro-button w-full text-center py-3.5 font-pixel text-[9px]"
-                        >
-                            {showEvidence ? '[-] HIDE EVIDENCE DATA' : '[3] SHOW THE EVIDENCE'}
-                        </button>
-
-                        {showEvidence && (
-                            <div className="border-3 border-retro-dark p-5 bg-retro-green/5 flex flex-col gap-6 animate-fade-in text-left">
-                                <span className="bg-retro-dark text-retro-green font-pixel text-[8px] uppercase px-1.5 py-0.5 self-start tracking-wider font-bold">
-                                    🗂️ MUSIC ANALYTICS DATA
-                                </span>
-
-                                {/* Mainstream & Primary Genre */}
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div className="border-3 border-retro-dark p-4 flex flex-col justify-between bg-retro-green/10">
-                                        <span className="text-[9px] font-pixel uppercase font-bold text-retro-dark/80">MAINSTREAM LEVEL</span>
-                                        <span className="font-mono text-base tracking-widest mt-1.5">{popularityMeter}</span>
-                                        <span className="text-xs font-bold mt-1 uppercase">
-                                            {popularity}% POPULAR
-                                        </span>
-                                    </div>
-
-                                    <div className="border-3 border-retro-dark p-4 flex flex-col justify-between bg-retro-green/10">
-                                        <span className="text-[9px] font-pixel uppercase font-bold text-retro-dark/80">PRIMARY GENRE</span>
-                                        <span className="font-heading text-2xl uppercase tracking-wider truncate mt-1">
-                                            {genres?.[0] || 'N/A'}
-                                        </span>
-                                        <span className="text-[9px] font-pixel uppercase opacity-75 mt-1">Comfort Zone</span>
-                                    </div>
-                                </div>
-
-                                {/* Vibe Progress Indicators */}
-                                {vibe && (
-                                    <div className="border-3 border-retro-dark p-4 flex flex-col gap-5 bg-retro-green/10">
-                                        <VibeProgress 
-                                            label="Mood" 
-                                            value={vibe.valence || 0.5} 
-                                            minText="MELANCHOLY" 
-                                            maxText="EUPHORIC" 
-                                        />
-                                        <VibeProgress 
-                                            label="Energy" 
-                                            value={vibe.energy || 0.5} 
-                                            minText="NPC" 
-                                            maxText="UNHINGED" 
-                                        />
-                                    </div>
-                                )}
-
-                                {/* Music Lists */}
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 border-t border-dashed border-retro-dark/30 pt-6">
-                                    {top_artists && top_artists.length > 0 && (
-                                        <div className="flex flex-col gap-3">
-                                            <h3 className="font-heading text-2xl uppercase border-b-2 border-retro-dark pb-1">
-                                                WHAT MADE YOU THIS WAY
-                                            </h3>
-                                            <ul className="flex flex-col gap-1">
-                                                {top_artists.map((artist, idx) => (
-                                                    <li key={idx} className="flex items-center gap-3 text-xs font-bold py-2 border-b border-dashed border-retro-dark/25">
-                                                        <span className="font-mono text-[9px] bg-retro-dark text-retro-green px-1.5 py-0.5 min-w-[24px] text-center font-bold">
-                                                            {String(idx + 1).padStart(2, '0')}
-                                                        </span>
-                                                        <span className="uppercase truncate">{artist.name}</span>
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        </div>
-                                    )}
-
-                                    {top_tracks && top_tracks.length > 0 && (
-                                        <div className="flex flex-col gap-3">
-                                            <h3 className="font-heading text-2xl uppercase border-b-2 border-retro-dark pb-1">
-                                                YOUR MUSICAL CRIMES
-                                            </h3>
-                                            <ul className="flex flex-col gap-1">
-                                                {top_tracks.map((track, idx) => (
-                                                    <li key={idx} className="flex items-center gap-3 text-xs font-bold py-2 border-b border-dashed border-retro-dark/25">
-                                                        <span className="font-mono text-[9px] bg-retro-dark text-retro-green px-1.5 py-0.5 min-w-[24px] text-center font-bold">
-                                                            {String(idx + 1).padStart(2, '0')}
-                                                        </span>
-                                                        <span className="uppercase truncate">{track.name}</span>
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                )}
-
-                {/* Collapsible Nerd Mode Section */}
-                {revealStep >= 4 && (
-                    <div className="flex flex-col gap-2 w-full mt-2 select-none animate-fade-in">
-                        <button
-                            onClick={() => { playBeep('click'); setShowNerdMode(!showNerdMode); }}
-                            onMouseEnter={() => playBeep('click')}
-                            className="retro-button text-[8px] px-3 py-1.5 self-start"
-                        >
-                            {showNerdMode ? '[-] HIDE NERD CONFIG' : '[4] NERD CONFIG'}
-                        </button>
-
-                        {showNerdMode && (
-                            <section className="border-3 border-dashed border-retro-dark p-6 flex flex-col gap-4 text-left bg-retro-dark/5 animate-fade-in">
-                                <span className="bg-retro-dark text-retro-green font-pixel text-[8px] uppercase px-2 py-0.5 self-start tracking-wider font-bold">
-                                    🔧 BRUTALITY ENGINE CONFIG
-                                </span>
-
-                                <div className="flex flex-col gap-1">
-                                    <span className="font-bold text-[10px] text-retro-dark/80">BRUTALITY MODE:</span>
-                                    <div className="text-xs font-bold">
-                                        {is_offline ? 'STANDARD BRUTALITY (LOCAL ENGINE)' : 'ENHANCED BRUTALITY (GEMINI SERVER ENGINE)'}
-                                    </div>
-                                </div>
-
-                                {is_offline && (
-                                    <div className="flex flex-col gap-3 border-t border-dashed border-retro-dark/20 pt-3">
-                                        <p className="text-xs leading-relaxed font-bold">
-                                            Activate server-side AI brutality to unlock high-fidelity, merciless Gemini generated music roasts.
-                                        </p>
-                                        <button 
-                                            onClick={() => { playBeep('click'); handleAIRoast(); }}
-                                            onMouseEnter={() => playBeep('click')}
-                                            disabled={regenerating}
-                                            className="retro-button px-6 py-3.5 w-full"
-                                        >
-                                            {regenerating ? '⚡ RE-ROASTING WITH AI...' : '⚡ ACTIVATE AI BRUTALITY'}
-                                        </button>
-
-                                        <div className="flex flex-col gap-2 border-t border-retro-dark/10 pt-3">
-                                            <span className="font-bold text-[9px] uppercase">CUSTOM API CONFIG</span>
-                                            <input 
-                                                type="password" 
-                                                placeholder="ENTER GEMINI API KEY" 
-                                                value={apiKey}
-                                                onChange={(e) => setApiKey(e.target.value)}
-                                                className="retro-input uppercase text-xs py-2"
-                                            />
-                                        </div>
-                                    </div>
-                                )}
-                            </section>
-                        )}
-                    </div>
-                )}
-
-                {/* Keyboard Shortcuts */}
-                {revealStep >= 4 && (
-                    <div className="border-t border-dashed border-retro-dark/20 pt-4 flex flex-wrap justify-between items-center text-[7px] font-pixel select-none opacity-80 gap-2 animate-fade-in mt-2">
-                        <span>KEYBOARD SHORTCUTS:</span>
-                        <div className="flex gap-3">
-                            <span>[1] DOWNLOAD CARD</span>
-                            <span>[2] SHARE LINK</span>
-                            <span>[3] EVIDENCE</span>
-                            <span>[4] NERD CONFIG</span>
-                        </div>
-                    </div>
-                )}
-            </main>
-        </div>
+        <ModernObsidianView
+            roastId={roastId}
+            roastData={roastData}
+            isOwner={true}
+            apiKey={apiKey}
+            setApiKey={setApiKey}
+            onAIRoast={handleAIRoast}
+            regenerating={regenerating}
+        />
     );
 }
 
@@ -736,6 +154,3 @@ export default function ResultsPage() {
         </div>
     );
 }
-
-
-

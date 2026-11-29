@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { playBeep } from '@/lib/sound';
 
 export function calculateArchetype(signals) {
     const { popularity = 50, genres = [], vibe, trackNames = [], artistNames = [] } = signals || {};
@@ -66,10 +65,6 @@ export default function ModernObsidianView({
     roastId,
     roastData,
     isOwner = false,
-    viewMode = 'modern',
-    onSwitchMode,
-    soundMuted = false,
-    onToggleSound,
     apiKey = '',
     setApiKey,
     onAIRoast,
@@ -100,7 +95,6 @@ export default function ModernObsidianView({
     };
 
     const handleShare = async () => {
-        playBeep('click');
         const shareUrl = `${window.location.origin}/share/${roastId}`;
         const shareTitle = `Spotify Roaster - ${spotify_user || 'Music Lover'} is "${title}"`;
         const shareText = `SpotifyRoaster judged my music taste and called me "${title}"!\n\n"${roast_text}"\n\nSee how cooked your taste is:`;
@@ -135,7 +129,6 @@ export default function ModernObsidianView({
     };
 
     const handleDownloadClick = () => {
-        playBeep('click');
         showToastMessage('Downloading roast card...');
     };
 
@@ -153,50 +146,10 @@ export default function ModernObsidianView({
             <div className="w-full flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b border-zinc-800">
                 <Link
                     href="/"
-                    onClick={() => playBeep('click')}
                     className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-white transition-colors font-mono"
                 >
                     <span>← RETURN TO ROASTER</span>
                 </Link>
-
-                <div className="flex items-center gap-2">
-                    {/* View Switcher Toggle */}
-                    <div className="inline-flex p-1 bg-[#181818] border border-zinc-800 rounded-full text-xs font-medium">
-                        <button
-                            type="button"
-                            onClick={() => onSwitchMode && onSwitchMode('modern')}
-                            className={`px-3 py-1 rounded-full transition-colors flex items-center gap-1.5 ${
-                                viewMode === 'modern'
-                                    ? 'bg-[#1db954] text-black font-bold shadow-xs'
-                                    : 'text-zinc-400 hover:text-white'
-                            }`}
-                        >
-                            <span>Modern Obsidian</span>
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => onSwitchMode && onSwitchMode('nokia')}
-                            className={`px-3 py-1 rounded-full transition-colors font-mono flex items-center gap-1.5 ${
-                                viewMode === 'nokia'
-                                    ? 'bg-[#7aa12c] text-[#050a01] font-bold shadow-xs'
-                                    : 'text-zinc-400 hover:text-white'
-                            }`}
-                        >
-                            <span>Nokia 3310</span>
-                        </button>
-                    </div>
-
-                    {onToggleSound && (
-                        <button
-                            type="button"
-                            onClick={onToggleSound}
-                            title={soundMuted ? "Enable sound" : "Mute sound"}
-                            className="px-2.5 py-1 text-zinc-400 hover:text-white hover:bg-zinc-800 border border-zinc-800 rounded-lg text-xs font-mono transition-colors"
-                        >
-                            {soundMuted ? 'MUTE' : 'BEEP'}
-                        </button>
-                    )}
-                </div>
             </div>
 
             {/* Main Obsidian Content */}
@@ -501,7 +454,6 @@ export default function ModernObsidianView({
                         </h3>
                         <Link
                             href="/"
-                            onClick={() => playBeep('click')}
                             className="bg-[#1db954] hover:bg-[#1ed760] text-black font-extrabold text-sm uppercase px-8 py-3.5 rounded-full transition-transform active:scale-95 shadow-xs"
                         >
                             Get Your Taste Roasted

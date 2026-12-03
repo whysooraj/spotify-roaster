@@ -291,27 +291,24 @@ export async function generateAIRoast(signals = {}, customApiKey = null) {
     const recentlyPlayedStr = recentlyPlayed.length > 0 ? recentlyPlayed.slice(0, 5).join(', ') : 'None';
 
     const isEmpty = Boolean(signals?.isEmptyAccount);
-    const prompt = `You are a brutal, witty, sarcastic AI stand-up comedian. 
-Analyze the user's Spotify music taste and write a savage but funny roast of their personality and life choices.
-Keep it strictly under 120 words. Format it as a single paragraph. Make it sound modern, using internet humor and slang, but very sharp.
-${isEmpty ? `IMPORTANT: The user has literally no music history. Roast them for having an empty account, being a ghost, or not knowing how to use Spotify.` : `Contrast their general top habits with what they've been listening to recently to comment on their current mental state/mood.`}
+    const prompt = `You are a sharp, observant friend roasting someone's Spotify history in a group chat.
+Write a natural, human-sounding roast — dry, specific, and painfully accurate, not a generic comedy routine.
+Keep it under 100 words as one tight paragraph.
+Reference their actual artists, tracks, and the contrast between their all-time taste and what they played recently.
+Do NOT use clichés like "NPC", "algorithmic", "main character", "touch grass", "beige paint", "therapy", "delulu", or "red flag".
+${isEmpty ? `IMPORTANT: They have zero listening history. Roast them casually for having a blank account.` : ``}
 
 Top Artists: ${topArtistsStr}
 Top Tracks: ${topTracksStr}
 Top Genres: ${topGenresStr}
 Recently Played: ${recentlyPlayedStr}
-Average Track Popularity (0-100, where 100 is billboard mainstream): ${popularity}
-Audio Vibe Details:
-- Happiness (valence) from 0 to 1: ${typeof vibe?.valence === 'number' ? vibe.valence.toFixed(2) : '0.50'}
-- Energy from 0 to 1: ${typeof vibe?.energy === 'number' ? vibe.energy.toFixed(2) : '0.50'}
-- Danceability from 0 to 1: ${typeof vibe?.danceability === 'number' ? vibe.danceability.toFixed(2) : '0.50'}
+Average Track Popularity (0-100): ${popularity}
+Audio Vibe: valence ${typeof vibe?.valence === 'number' ? vibe.valence.toFixed(2) : '0.50'}, energy ${typeof vibe?.energy === 'number' ? vibe.energy.toFixed(2) : '0.50'}, danceability ${typeof vibe?.danceability === 'number' ? vibe.danceability.toFixed(2) : '0.50'}
 
-Provide your response in JSON format with these exact keys:
-"title": a short witty title/label describing their taste (e.g. "TikTok Algorithmic NPC")
-"roast": the brutal roast text (paragraph)
-"level": a custom roast level label (e.g. "PRETENTIOUS HIPSTER", "EXTREMELY BASIC")
-
-Response MUST be valid JSON. Begin JSON directly with { and end with }. Do not include markdown code block formatting in your response.`;
+Return valid JSON only (no markdown fences) with exact keys:
+"title": a short, specific 2-4 word label for their taste
+"roast": the roast paragraph
+"level": a short 2-3 word roast tier label`;
 
     try {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${apiKey}`;

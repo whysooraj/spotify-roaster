@@ -194,9 +194,6 @@ export default function LandingPage() {
 
 
             {/* MAIN CONTENT CONTAINER */}
-                /* ========================================================================= */
-                /* SSS-TIER MODERN MUSIC CULTURE PRODUCT LANDING PAGE                        */
-                /* ========================================================================= */
                 <main className="flex-1 flex flex-col">
                     {/* SECTION 1: HERO WITH VINYL & ALBUM COLLAGE */}
                     <section className="relative overflow-hidden pt-12 pb-20 md:pt-20 md:pb-28 border-b border-zinc-800">

@@ -201,9 +201,12 @@ export async function GET(request) {
             setCachedToken(`user:${profile.id}`, tokens || { access_token: accessToken, expires_in: 3600 });
         }
 
+        const reqProto = request.headers.get('x-forwarded-proto') || new URL(request.url).protocol.replace(':', '');
+        const isHttps = reqProto === 'https';
+
         redirectResponse.cookies.set('spotify_session_id', sessionId, {
             httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
+            secure: isHttps,
             sameSite: 'lax',
             path: '/',
             maxAge: 60 * 60 * 24 * 7, // 7 days

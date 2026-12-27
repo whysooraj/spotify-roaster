@@ -1,4 +1,5 @@
 import { getRoastById } from '@/lib/db';
+import { toPublicRoast } from '@/lib/owner';
 import { NextResponse } from 'next/server';
 
 export async function GET(request, { params }) {
@@ -10,7 +11,7 @@ export async function GET(request, { params }) {
             return NextResponse.json({ error: 'Roast not found' }, { status: 404 });
         }
 
-        return NextResponse.json(roast);
+        return NextResponse.json(toPublicRoast(roast));
     } catch (error) {
         console.error('Error fetching shared roast:', error);
         return NextResponse.json({ error: 'Failed to fetch roast' }, { status: 500 });

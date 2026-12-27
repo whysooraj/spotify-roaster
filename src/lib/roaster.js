@@ -1,271 +1,234 @@
-// Helper to pick a random item from an array
+import { cleanGenres, getRealVibe, hasRealPopularity } from './archetype.js';
+
 function pickRandom(arr) {
     if (!arr || arr.length === 0) return '';
     return arr[Math.floor(Math.random() * arr.length)];
 }
 
-// Offline fallback roast generator
-export function generateOfflineRoast(signals = {}) {
-    const genres = Array.isArray(signals?.genres) ? signals.genres.filter(Boolean) : [];
+function parseRecentEntry(entry) {
+    if (typeof entry !== 'string' || !entry.trim()) return { track: '', artist: '' };
+    const idx = entry.lastIndexOf(' by ');
+    if (idx === -1) return { track: entry.trim(), artist: '' };
+    return {
+        track: entry.slice(0, idx).trim(),
+        artist: entry.slice(idx + 4).trim(),
+    };
+}
+
+function getRealPopularity(signals) {
+    return hasRealPopularity(signals) ? signals.popularity : null;
+}
+
+function describeVibePlain(vibe) {
+    if (!vibe) return '';
+    const notes = [];
+    if (vibe.valence < 0.35) notes.push('bleak or sad');
+    else if (vibe.valence > 0.68) notes.push('sunny or upbeat');
+    if (vibe.energy < 0.38) notes.push('quiet and low-energy');
+    else if (vibe.energy > 0.72) notes.push('loud and aggressive');
+    if (vibe.danceability > 0.74) notes.push('mostly danceable');
+    else if (vibe.danceability < 0.35) notes.push('hard to dance to');
+    return notes.join(', ');
+}
+
+function describePopularityPlain(popularity) {
+    if (popularity === null) return '';
+    if (popularity >= 80) return 'almost entirely chart hits';
+    if (popularity >= 65) return 'mostly mainstream';
+    if (popularity <= 30) return 'very obscure deep cuts';
+    if (popularity <= 45) return 'mostly outside the mainstream';
+    return '';
+}
+
+const SYSTEM_INSTRUCTION = `You roast people's music taste the way a blunt friend does in a group chat.
+
+Style:
+- Plain, casual, specific. Write like someone texting off the top of their head, not a comedy writer turning in a draft.
+- Pick 1 or 2 real details (a weird pairing, a specific track, a gap between recent plays and usual picks) and stop once the joke lands. Do not cover every artist or detail listed.
+- 2 to 4 sentences, roughly 35 to 75 words. Vary sentence length naturally. Contractions are fine.
+- No em dashes. No stacked semicolons for punchlines.
+
+Avoid these AI-sounding patterns:
+- "You spent years building an identity around X, only to Y"
+- "Your all-time list claims X, but your recent history proves Y"
+- "You aren't X, you're Y" / "It's not X, it's Y" / "pretending X when it's really Y"
+- "curated a whole personality", "tortured soul", "rain-streaked windows", "staring at the ceiling", "sobbing in your car", "existential crisis", "emotional support"
+- Rhetorical setup questions ("Who are you trying to fool?", "Why are you like this?")
+- Stock clichés: NPC, algorithmic, main character, touch grass, beige paint, therapy, delulu, red flag, chokehold, parasocial, aux cord dictator, restraining order
+- Never quote raw numbers, percentages, or Spotify terms like valence, energy, danceability, popularity, or stats.
+- Never invent songs, albums, or habits that aren't backed by the input.
+
+Voice and length examples (never reuse their words, jokes, or artists):
+- "Five straight months of Frank Ocean and then a random Pitbull track at the top of your recents is funny. I'm not even sure which one you were actually feeling."
+- "Every pick here sounds like it belongs in a shoe store dressing room. You didn't even sneak in one embarrassing song to prove you're a real person."
+- "Putting Slayer right next to Norah Jones is a wild move. Whoever handed you the bluetooth speaker definitely regrets it."
+- "Zero listening history, so there's nothing to work with. Did you sign in with a burner account just to test this?"
+
+Return JSON matching the schema:
+- "title": 2 to 4 plain, dry words labeling the taste (no buzzwords or dramatic adjectives). Examples: "sad commute playlist", "parking lot classics", "still in 2016"
+- "roast": the roast text
+- "level": 2 to 3 plain words grading how rough the taste is, never praising your own roast. Examples: "barely salvageable", "mildly rough", "aux revoked", "hopeless case", "actually fine"`;
+
+function buildRoastPrompt(signals = {}) {
+    const genres = cleanGenres(signals?.genres);
     const artistNames = Array.isArray(signals?.artistNames) ? signals.artistNames.filter(Boolean) : [];
     const trackNames = Array.isArray(signals?.trackNames) ? signals.trackNames.filter(Boolean) : [];
     const recentlyPlayed = Array.isArray(signals?.recentlyPlayed) ? signals.recentlyPlayed.filter(Boolean) : [];
-    const popularity = typeof signals?.popularity === 'number' ? signals.popularity : 50;
-    const vibe = signals?.vibe || { valence: 0.5, energy: 0.5, danceability: 0.5 };
+    const popularityDesc = describePopularityPlain(getRealPopularity(signals));
+    const vibeDesc = describeVibePlain(getRealVibe(signals));
+
+    if (signals?.isEmptyAccount) {
+        return 'This Spotify account has zero listening history. Give them a short, dry roast about having a completely blank account.';
+    }
+
+    const lines = [];
+    if (artistNames.length > 0) {
+        lines.push(`${signals?.isManual ? 'Artists entered' : 'Top artists (last 6 months)'}: ${artistNames.slice(0, 6).join(', ')}`);
+    }
+    if (trackNames.length > 0) {
+        lines.push(`Top tracks (last 6 months): ${trackNames.slice(0, 6).join(', ')}`);
+    }
+    if (genres.length > 0) {
+        lines.push(`Genres: ${genres.slice(0, 3).join(', ')}`);
+    }
+    if (recentlyPlayed.length > 0) {
+        lines.push(`Recently played: ${recentlyPlayed.slice(0, 5).join(', ')}`);
+    }
+    if (popularityDesc) {
+        lines.push(`Mainstream lean: ${popularityDesc}`);
+    }
+    if (vibeDesc) {
+        lines.push(`Overall feel: ${vibeDesc}`);
+    }
+
+    const notes = [];
+    if (signals?.isManual || (trackNames.length === 0 && recentlyPlayed.length === 0)) {
+        notes.push('Only artist names were provided. Do not mention missing songs, recent plays, scores, or accuse them of hiding anything.');
+    } else if (recentlyPlayed.length > 0) {
+        notes.push('Only contrast recent plays with their 6-month favorites if there is an actual contrast.');
+    }
+
+    return [...lines, notes.join(' ')].filter(Boolean).join('\n');
+}
+
+export function generateOfflineRoast(signals = {}) {
+    const genres = cleanGenres(signals?.genres);
+    const artistNames = Array.isArray(signals?.artistNames) ? signals.artistNames.filter(Boolean) : [];
+    const trackNames = Array.isArray(signals?.trackNames) ? signals.trackNames.filter(Boolean) : [];
+    const recentlyPlayed = Array.isArray(signals?.recentlyPlayed) ? signals.recentlyPlayed.filter(Boolean) : [];
+    const popularity = getRealPopularity(signals);
+    const vibe = getRealVibe(signals);
 
     if (signals?.isEmptyAccount) {
         const emptyAccountRoasts = [
-            "You haven't listened to enough music for us to roast you. Go listen to something other than the voices in your head.",
-            "Your listening history is as empty as your personality. Did you create this Spotify account five minutes ago just to feel included?",
-            "Spotify has zero data on you. Either you are an undercover agent or you strictly consume white noise and microwave hums.",
-            "Zero streams detected. The algorithm couldn't even find one bad habit to ridicule, which is ironically the most pathetic thing possible."
+            "There's literally nothing in your listening history to make fun of. Did you just make this account five minutes ago?",
+            "Zero plays on record. Either you listen strictly to podcasts or you logged in on a burner account.",
+            "Spotify has nothing on you. Hard to roast somebody who apparently only listens to silence."
         ];
         return {
-            title: pickRandom(["Ghost Account", "Digital Phantom", "Silence Connoisseur", "NPC In The Shadows"]),
+            title: pickRandom(["blank account", "zero plays", "empty history"]),
             roast: pickRandom(emptyAccountRoasts),
-            level: "NO DATA FOUND",
+            level: "no data",
             isOffline: true
         };
     }
 
-    let popularityRoast = "";
-    let roastLevel = "MILDLY COOKED";
-    if (popularity > 75) {
-        const highPopOptions = [
-            "Your taste is basic. Like, exceptionally basic. Your playlist is the human equivalent of a department store layout during Black Friday.",
-            "You don't have music taste; you have whatever billboard charts forced down your throat this morning. You treat the Top 50 like gospel.",
-            "You are the reason radio stations play the exact same six tracks every twenty minutes. An algorithmic parrot in human clothing.",
-            "If beige paint had a Spotify profile, it would listen to your exact library. Completely sanitized, totally inoffensive, remarkably bland."
-        ];
-        popularityRoast = pickRandom(highPopOptions);
-        roastLevel = pickRandom(["FULLY BAKED (BASIC)", "ALGORITHMIC DRONE", "CHART SLAVE", "CERTIFIED NPC"]);
-    } else if (popularity < 40) {
-        const lowPopOptions = [
-            "Hipster alert. You actively skip tracks if they get more than 10,000 plays. You listen to music that sounds like a broken radiator just to feel superior.",
-            "You treat music discovery like an archaeology dissertation. If anyone else has heard of the artist, you immediately denounce them as sellouts.",
-            "Your library sounds like two trash cans falling down an escalator recorded on a cassette tape. Stop pretending this is 'avant-garde'.",
-            "We get it, you own a vinyl player you never clean and drink cold brews with oat milk. Please talk about anything else at parties."
-        ];
-        popularityRoast = pickRandom(lowPopOptions);
-        roastLevel = pickRandom(["PRETENTIOUS HIPSTER", "OBSCURE PRETENSION", "PITCHFORK VICTIM", "CONTRARIAN CASUALTY"]);
-    } else {
-        const midPopOptions = [
-            "Your music taste has no identity. You are stuck in the middle, too scared to be basic but too lazy to find actual underground music.",
-            "You exist in sonic purgatory: not cool enough to be eccentric, not shameless enough to openly bump radio anthems.",
-            "Your library screams 'I shuffle random recommendation playlists and hope for the best.' Total commitment issues in musical form.",
-            "Middle of the road mediocrity. If your music taste were a seasoning, it would be tap water at room temperature."
-        ];
-        popularityRoast = pickRandom(midPopOptions);
-        roastLevel = pickRandom(["MEDIOCRE & BORING", "PURGATORY CASUAL", "SONIC LUKEWARM", "MIDDLE OF THE ROAD"]);
+    const parts = [];
+    let roastLevel = "mildly rough";
+
+    if (artistNames.length >= 2) {
+        const [first, second, third] = artistNames;
+        parts.push(pickRandom([
+            `${first} and ${second} sitting right next to each other tells me plenty.${third ? ` ${third} isn't helping your case either.` : ''}`,
+            `You listen to ${first} like they're paying you, then sprinkle in ${second} to pretend there's range.`,
+            `Having ${first} and ${second} in heavy rotation is a choice.${third ? ` Throwing ${third} in the mix just makes it funnier.` : ''}`
+        ]));
+    } else if (artistNames.length === 1) {
+        parts.push(pickRandom([
+            `Just ${artistNames[0]}? Branch out once in a while, it won't hurt.`,
+            `Giving me only ${artistNames[0]} makes this pretty easy. One artist carrying your entire taste is rough.`
+        ]));
     }
 
-    let genreRoast = "Your top genres are an indecisive chaotic trainwreck.";
     if (genres.length > 0) {
         const topGenre = genres[0];
+        const lowerGenre = topGenre.toLowerCase();
         const genreJokes = {
-            pop: [
-                'Basic. You listen to whatever the algorithms spoon-feed you on TikTok. You probably describe your music taste as "anything except country."',
-                'Every single chorus in your playlist feels engineered in a Swedish laboratory to make you buy overpriced skincare products.',
-                'You treat pop hooks like emergency dopamine rations. We know you cry to three-chord synth breakdowns.'
-            ],
-            rap: [
-                'You try way too hard to pass the aux, but deep down, everybody in the car wishes you would just let the playlist finish in silence.',
-                'You posture in your car like you are dodging federal indictments when in reality you work a 9-to-5 spreadsheet desk job.',
-                '808 bass boosted to the point of structural damage. Your speakers are begging for mercy.'
-            ],
-            'hip hop': [
-                'Your personality is 80% bass booster and 20% pretending you understand complex street politics from suburban bedroom comfort.',
-                'You quote lyricism like ancient proverbs while completely missing the point of every single verse.',
-                'Heavy drums, aggressive ad-libs, and zero self-awareness.'
-            ],
-            indie: [
-                'You think you are incredibly unique and underground, but your entire playlist is just standard background music for an overpriced coffee shop.',
-                'Every vocalist in your library sounds like they have a cold and are whispering secrets into an old rotary phone.',
-                'Your favorite aesthetic is looking sad in oversized corduroy jackets while brooding over nonexistent heartbreak.'
-            ],
-            rock: [
-                'You live in the wrong decade. Let it go. The guitar solo ended in 1989 and it is never coming back.',
-                'You tell everyone with ears that modern music has no soul while replaying the same four power chords for the 400th time.',
-                'Leather jacket nostalgia and hearing loss: your defining personality pillars.'
-            ],
-            metal: [
-                'You translate your emotional instability into blast beats. We get it, you are angry and the bass drums go brrr.',
-                'Every song title in your rotation sounds like an autopsy report. Please try smiling once this year.',
-                'You judge people based on whether they can decipher illegible band logos made of jagged twigs.'
-            ],
-            edm: [
-                'Your ears must be permanently damaged by build-ups that lead to absolutely nothing. You think flashing neon lights count as a personality trait.',
-                'Three minute builds for five seconds of screeching robotic synthesizers. Pure festival delirium.',
-                'Your resting heart rate is probably synced to 128 BPM.'
-            ],
-            techno: [
-                'You enjoy listening to a washing machine on spin cycle for 9 minutes straight in a pitch-black warehouse.',
-                'Monotonous four-on-the-floor kicks that simulate claustrophobia and insomnia all at once.',
-                'Wearing all black clothing and nodding slightly out of time is not spiritual enlightenment.'
-            ],
-            house: [
-                'Four-on-the-floor kicks and recycled vocal chops from 1994. You refuse to admit every track sounds identical.',
-                'You hold your cocktail glass up every time a high-pass filter sweeps through the bridge.'
-            ],
-            classical: [
-                'You either study 16 hours a day or you are currently plotting a supervillain monologue in your bedroom.',
-                'You close your eyes and pretend you understand counterpoint harmony while actually just avoiding modern lyrics.',
-                'Listening to dead Europeans to feel intellectually superior to your group chat.'
-            ],
-            jazz: [
-                'You love to nod your head out of sync to make people think you understand complex time signatures.',
-                'You call discordant mistakes "creative improvisation" and charge people $25 to hear it in a basement.',
-                'Endless noodling that never resolves into a coherent melody.'
-            ],
-            'k-pop': [
-                'Stan Twitter is your primary residence. You spend more time voting on music show apps than actually listening to songs.',
-                'Your dopamine is entirely dependent on lightsticks, dance practice videos, and color-coded photocards.',
-                'Stream parties, photocards, and defending strangers on the internet with your life.'
-            ],
-            country: [
-                'Your playlist is just a collection of songs about trucks, cheap beer, back roads, and a girl leaving. Very original.',
-                'Southern drawls manufactured in Nashville recording studios for suburban dwellers with clean pickup trucks.',
-                'Acoustic twang that romanticizes bad credit and questionable romantic decisions.'
-            ],
-            'r&b': [
-                'Late night toxicity and voice notes set to smooth electric keys. You text your ex at 2:00 AM on a Tuesday without remorse.',
-                'Velvet vocal runs hiding catastrophic emotional attachment styles.',
-                'Your playlist is a shrine to situationships that never stood a chance.'
-            ],
-            shoegaze: [
-                'Walls of distortion hiding the fact that nobody involved can actually sing on key.',
-                'Staring at your sneakers while guitar pedals generate jet engine frequencies.'
-            ],
-            lofi: [
-                'You have been "studying" to the same repeating drum loop since 2018. When does the exam take place?',
-                'Rain sounds + vinyl crackle + muted piano chord = your entire emotional range.'
-            ]
+            pop: "Every hook in your library sounds like it plays in a grocery store while someone buys yogurt.",
+            rap: "You definitely turn the bass up way past what your speakers can actually handle.",
+            'hip hop': "Big bass, heavy rotation, and you probably explain every bar to whoever's stuck in the passenger seat.",
+            indie: "Half the singers in your library sound like they're whispering into a tin can in the rain.",
+            rock: "You still talk about guitar solos like the 90s ended yesterday.",
+            metal: "Half your playlist sounds like someone kicked a drum kit down a flight of stairs.",
+            edm: "Three minutes of waiting for a drop that sounds like a dial-up modem.",
+            techno: "You'll happily listen to the same kick drum for nine minutes and call it a great night.",
+            house: "Every track sounds like the last one with a slightly different hi-hat, and you're fine with that.",
+            classical: "Either you're cramming for an exam or you're trying way too hard to look focused.",
+            jazz: "You definitely nod along slightly off beat whenever the sax starts wandering.",
+            'k-pop': "You care way more about comebacks and stream counts than anyone around you wants to hear about.",
+            country: "Every song in here mentions a truck, a cold drink, or a highway.",
+            'r&b': "Smooth keys and questionable 2am texting decisions.",
+            shoegaze: "A wall of guitar noise so loud nobody can tell if the singer forgot the lyrics.",
+            lofi: "Same muted piano loop since 2019, and somehow that assignment still isn't done."
         };
-
-        if (typeof topGenre === 'string') {
-            const key = Object.keys(genreJokes).find(k => topGenre.toLowerCase().includes(k));
-            if (key) {
-                const jokes = genreJokes[key];
-                const selectedJoke = Array.isArray(jokes) ? pickRandom(jokes) : jokes;
-                genreRoast = `Your obsession with "${topGenre}" says a lot: ${selectedJoke}`;
-            } else {
-                const genericGenreRoasts = [
-                    `Your top genre is "${topGenre}". It's a vibe, but mostly a warning sign to others.`,
-                    `Your dedication to "${topGenre}" proves that Spotify algorithms will categorize literally anything to keep you hooked.`,
-                    `Top genre "${topGenre}"? We hope your headphones have good noise cancellation so nobody nearby has to suffer.`
-                ];
-                genreRoast = pickRandom(genericGenreRoasts);
-            }
+        const matched = Object.keys(genreJokes).find((k) => lowerGenre.includes(k));
+        if (matched) {
+            parts.push(genreJokes[matched]);
+        } else {
+            parts.push(`Leaning this hard on ${topGenre} takes commitment, I'll give you that.`);
         }
     }
 
-    let vibeRoast = "";
-    if (vibe) {
-        const valence = typeof vibe.valence === 'number' ? vibe.valence : 0.5;
-        const energy = typeof vibe.energy === 'number' ? vibe.energy : 0.5;
-        const danceability = typeof vibe.danceability === 'number' ? vibe.danceability : 0.5;
-
-        if (valence < 0.35 && energy < 0.40) {
-            const depressiveOptions = [
-                `With an average valence of ${Math.round(valence * 100)}% and subterranean energy (${Math.round(energy * 100)}%), who hurt you? Please look into therapy, or at least open a window for natural light.`,
-                `Subterranean happiness and near-zero energy. Your playlist is an audio cry for help disguised as moody aesthetic curation.`,
-                `Are you alive, or just decomposing peacefully to melancholic acoustic reverberations?`
-            ];
-            vibeRoast = pickRandom(depressiveOptions);
-        } else if (valence < 0.35 && energy > 0.70) {
-            const angryOptions = [
-                `High energy (${Math.round(energy * 100)}%) combined with dismal valence (${Math.round(valence * 100)}%). You are essentially rage-cleaning or speeding on the highway while having an existential breakdown.`,
-                `You weaponize adrenaline against your own sadness. Pure sonic turbulence with a side of emotional turbulence.`
-            ];
-            vibeRoast = pickRandom(angryOptions);
-        } else if (valence > 0.70 && energy > 0.70) {
-            const manicOptions = [
-                `Your average valence is ${Math.round(valence * 100)}% with ${Math.round(energy * 100)}% energy. You are annoyingly happy and relentlessly hyper. It's exhausting to even glance at your queue.`,
-                `Golden retriever energy cranked up to dangerous levels. Tone it down, nobody is this optimistic without chemical intervention.`
-            ];
-            vibeRoast = pickRandom(manicOptions);
-        } else if (energy > 0.75) {
-            const panicOptions = [
-                `Your playlist energy is through the roof (${Math.round(energy * 100)}%). It feels like an acute panic attack set to a relentless beat.`,
-                `Way too much caffeine in your musical bloodstream. Your heart must be beating like a jackhammer.`
-            ];
-            vibeRoast = pickRandom(panicOptions);
-        } else if (energy < 0.38) {
-            const sleepOptions = [
-                `Your playlist energy is ${Math.round(energy * 100)}%. Are you in a medically induced coma, or just sleeping with your eyes open?`,
-                `Flatlined vitals. If a doctor checked your music pulse, they'd start emergency chest compressions.`
-            ];
-            vibeRoast = pickRandom(sleepOptions);
-        } else if (danceability > 0.75) {
-            vibeRoast = `A danceability rating of ${Math.round(danceability * 100)}% means you refuse to sit still, probably dancing awkwardly in your kitchen at 2 AM like a TikTok extra.`;
+    if (popularity !== null) {
+        if (popularity >= 78) {
+            parts.push("It's basically straight off the top charts with no surprises.");
+            roastLevel = pickRandom(["aggressively safe", "top charts only", "zero surprises"]);
+        } else if (popularity <= 35) {
+            parts.push("If a track gets popular enough that your friends know it, you probably skip it.");
+            roastLevel = pickRandom(["too obscure", "deep cut snob", "gatekeeper lean"]);
         }
     }
 
-    let artistRoast = "";
-    if (artistNames.length > 0) {
-        const topA = artistNames[0];
-        const secondA = artistNames[1] || 'questionable choices';
-        const thirdA = artistNames[2];
-
-        const artistRoastTemplates = [
-            `You spend way too much time listening to ${topA} and ${secondA}. Please expand your horizons beyond this echo chamber.`,
-            `The chokehold ${topA} has on your psyche needs to be studied by neuroscientists. Throwing in ${secondA} doesn't make it diverse.`,
-            `Your obsession with ${topA} is borderlining on a parasocial hostage situation.${thirdA ? ` Even ${thirdA} is embarrassed to be seen in the same library.` : ''}`,
-            `If ${topA} saw your stream stats, they would probably file a restraining order.`
-        ];
-        artistRoast = pickRandom(artistRoastTemplates);
+    if (vibe && parts.length < 3) {
+        if (vibe.valence < 0.35 && vibe.energy < 0.4) {
+            parts.push("Everything here is slow and miserable. Try one upbeat song this week.");
+        } else if (vibe.valence < 0.35 && vibe.energy > 0.7) {
+            parts.push("Loud and angry is a weird default mood for a Tuesday afternoon.");
+        } else if (vibe.valence > 0.7 && vibe.energy > 0.7) {
+            parts.push("This playlist has way too much cheerful energy for normal waking hours.");
+        } else if (vibe.energy < 0.38) {
+            parts.push("Half these tracks could put a room to sleep in ten minutes.");
+        }
     }
 
-    let recentRoast = "";
-    if (recentlyPlayed.length > 0 && typeof recentlyPlayed[0] === 'string') {
-        const recentTrack = recentlyPlayed[0].split(' by ')[0] || 'random loop';
-        const recentArtist = recentlyPlayed[0].split(' by ')[1] || 'Unknown';
-        const recentRoastTemplates = [
-            `Lately, you've been looping "${recentTrack}"${recentArtist ? ` by ${recentArtist}` : ''}, meaning your current mood is just as questionable as your general taste.`,
-            `Your recent loop of "${recentTrack}" proves you are going through something you refuse to discuss with actual human beings.`,
-            `Spamming "${recentTrack}" on repeat lately? We hope whatever personal crisis provoked this gets resolved swiftly.`
-        ];
-        recentRoast = pickRandom(recentRoastTemplates);
-    } else if (trackNames.length > 0) {
-        const topTrack = trackNames[0];
-        const trackTemplates = [
-            `Your number one anthem is "${topTrack}". That alone tells us everything we need to know about your life trajectory.`,
-            `Streaming "${topTrack}" on heavy rotation is a bold confession of questionable musical judgment.`
-        ];
-        recentRoast = pickRandom(trackTemplates);
+    if (recentlyPlayed.length > 0 && parts.length < 3) {
+        const { track, artist } = parseRecentEntry(recentlyPlayed[0]);
+        if (track) {
+            parts.push(pickRandom([
+                `You've been running "${track}"${artist ? ` by ${artist}` : ''} lately like there aren't other songs on the app.`,
+                `Seeing "${track}" at the top of your recent plays tells me everything about how this week is going.`
+            ]));
+        }
+    } else if (trackNames.length > 0 && parts.length < 3) {
+        parts.push(`Having "${trackNames[0]}" as your top track says plenty on its own.`);
     }
 
-    const closers = [
-        "Do yourself and your friends a favor: let someone else control the music.",
-        "Keep the aux cord at a safe distance from your hands.",
-        "Your headphones are doing society a genuine public service.",
-        "May whoever is trapped in a car with you find peace and swift rescue.",
-        "Delete your queue and take a walk outside in total silence."
-    ];
-    const finalCloser = pickRandom(closers);
-
-    const roastParts = [popularityRoast, genreRoast, vibeRoast, artistRoast, recentRoast, finalCloser].filter(Boolean);
-    const finalRoast = roastParts.join(' ');
+    if (parts.length === 0) {
+        parts.push("Not much to go on here, which might actually be doing you a favor.");
+    }
 
     const titles = [
-        "The AUX Cord Dictator",
-        "TikTok Algorithmic NPC",
-        "Pretentious Coffee Shop Dweller",
-        "The Emotionally Fragile Listener",
-        "Stuck in the High School Era",
-        "The Chaotic Mashup of Regrets",
-        "Suburban Rage Machine",
-        "The Velvet Simp",
-        "Sonic Hypocrite",
-        "Manic Sunshine Enthusiast",
-        "Distortion Sadboi",
-        "Late-Night Spiral Architect"
+        "aux privilege revoked",
+        "shuffle button victim",
+        "questionable rotation",
+        "comfort playlist forever",
+        "mixed signals queue",
+        "late night replays"
     ];
-    const randomTitle = pickRandom(titles);
 
     return {
-        title: randomTitle,
-        roast: finalRoast,
+        title: pickRandom(titles),
+        roast: parts.slice(0, 3).join(' '),
         level: roastLevel,
         isOffline: true
     };
@@ -274,55 +237,39 @@ export function generateOfflineRoast(signals = {}) {
 export async function generateAIRoast(signals = {}, customApiKey = null) {
     const apiKey = customApiKey || process.env.GEMINI_API_KEY;
     if (!apiKey) {
-        // Return fallback if key not configured
         return generateOfflineRoast(signals);
     }
 
-    const genres = Array.isArray(signals?.genres) ? signals.genres.filter(Boolean) : [];
-    const artistNames = Array.isArray(signals?.artistNames) ? signals.artistNames.filter(Boolean) : [];
-    const trackNames = Array.isArray(signals?.trackNames) ? signals.trackNames.filter(Boolean) : [];
-    const recentlyPlayed = Array.isArray(signals?.recentlyPlayed) ? signals.recentlyPlayed.filter(Boolean) : [];
-    const popularity = typeof signals?.popularity === 'number' ? signals.popularity : 50;
-    const vibe = signals?.vibe || { valence: 0.5, energy: 0.5, danceability: 0.5 };
-
-    const topArtistsStr = artistNames.slice(0, 6).join(', ') || 'Eclectic Artists';
-    const topTracksStr = trackNames.slice(0, 6).join(', ') || 'Various Tracks';
-    const topGenresStr = genres.slice(0, 3).join(', ') || 'Mixed';
-    const recentlyPlayedStr = recentlyPlayed.length > 0 ? recentlyPlayed.slice(0, 5).join(', ') : 'None';
-
-    const isEmpty = Boolean(signals?.isEmptyAccount);
-    const prompt = `You are a sharp, observant friend roasting someone's Spotify history in a group chat.
-Write a natural, human-sounding roast — dry, specific, and painfully accurate, not a generic comedy routine.
-Keep it under 100 words as one tight paragraph.
-Reference their actual artists, tracks, and the contrast between their all-time taste and what they played recently.
-Do NOT use clichés like "NPC", "algorithmic", "main character", "touch grass", "beige paint", "therapy", "delulu", or "red flag".
-${isEmpty ? `IMPORTANT: They have zero listening history. Roast them casually for having a blank account.` : ``}
-
-Top Artists: ${topArtistsStr}
-Top Tracks: ${topTracksStr}
-Top Genres: ${topGenresStr}
-Recently Played: ${recentlyPlayedStr}
-Average Track Popularity (0-100): ${popularity}
-Audio Vibe: valence ${typeof vibe?.valence === 'number' ? vibe.valence.toFixed(2) : '0.50'}, energy ${typeof vibe?.energy === 'number' ? vibe.energy.toFixed(2) : '0.50'}, danceability ${typeof vibe?.danceability === 'number' ? vibe.danceability.toFixed(2) : '0.50'}
-
-Return valid JSON only (no markdown fences) with exact keys:
-"title": a short, specific 2-4 word label for their taste
-"roast": the roast paragraph
-"level": a short 2-3 word roast tier label`;
+    const prompt = buildRoastPrompt(signals);
 
     try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${apiKey}`;
+        const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent';
         const response = await fetch(url, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
+                'x-goog-api-key': apiKey,
             },
+            signal: AbortSignal.timeout(30000),
             body: JSON.stringify({
+                systemInstruction: {
+                    parts: [{ text: SYSTEM_INSTRUCTION }]
+                },
                 contents: [{
                     parts: [{ text: prompt }]
                 }],
                 generationConfig: {
-                    responseMimeType: "application/json"
+                    temperature: 1.0,
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            title: { type: "STRING" },
+                            roast: { type: "STRING" },
+                            level: { type: "STRING" }
+                        },
+                        required: ["title", "roast", "level"]
+                    }
                 }
             })
         });
@@ -335,13 +282,19 @@ Return valid JSON only (no markdown fences) with exact keys:
 
         const data = await response.json();
         const jsonText = data.candidates?.[0]?.content?.parts?.[0]?.text;
-        
+
         if (jsonText) {
             const result = JSON.parse(jsonText.trim());
+            const roastText = typeof result?.roast === 'string' ? result.roast.trim() : '';
+            if (!roastText) {
+                throw new Error('Invalid roast field from Gemini');
+            }
+            const titleText = typeof result?.title === 'string' && result.title.trim() ? result.title.trim() : 'mystery listener';
+            const levelText = typeof result?.level === 'string' && result.level.trim() ? result.level.trim() : 'unclassified';
             return {
-                title: result.title || 'The Mystery Listener',
-                roast: result.roast || 'Your taste defies all known musical classifications.',
-                level: result.level || 'UNCLASSIFIED',
+                title: titleText,
+                roast: roastText,
+                level: levelText,
                 isOffline: false
             };
         } else {

@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import Link from 'next/link';
 import ModernObsidianView from '@/components/ModernObsidianView';
 
 function ResultsContent() {
@@ -14,8 +13,8 @@ function ResultsContent() {
     const [roastData, setRoastData] = useState(null);
     const [apiKey, setApiKey] = useState('');
     const [regenerating, setRegenerating] = useState(false);
+    const [rerollError, setRerollError] = useState('');
     const [error, setError] = useState('');
-    const [loadingStage, setLoadingStage] = useState(0);
 
     useEffect(() => {
         if (!roastId) {
@@ -31,17 +30,7 @@ function ResultsContent() {
                 }
                 const data = await res.json();
                 setRoastData(data);
-                
-                // Progressive reveal stages
-                let stage = 0;
-                const interval = setInterval(() => {
-                    stage += 1;
-                    setLoadingStage(stage);
-                    if (stage >= 3) {
-                        clearInterval(interval);
-                        setLoading(false);
-                    }
-                }, 600);
+                setLoading(false);
             } catch (err) {
                 console.error(err);
                 setError(err.message);
@@ -53,26 +42,22 @@ function ResultsContent() {
     }, [roastId, router]);
 
     const handleAIRoast = async () => {
-        if (!apiKey.trim()) {
-            alert('Please enter a Gemini API Key.');
-            return;
-        }
-
         try {
+            setRerollError('');
             setRegenerating(true);
+            const payload = { id: roastId };
+            if (apiKey.trim()) payload.gemini_key = apiKey.trim();
+
             const res = await fetch('/api/roast', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify({
-                    id: roastId,
-                    gemini_key: apiKey.trim()
-                }),
+                body: JSON.stringify(payload),
             });
 
             if (!res.ok) {
-                const errData = await res.json();
+                const errData = await res.json().catch(() => ({}));
                 throw new Error(errData.error || 'Failed to regenerate roast');
             }
 
@@ -80,31 +65,19 @@ function ResultsContent() {
             setRoastData(updatedData);
         } catch (err) {
             console.error(err);
-            alert(err.message);
+            setRerollError(err.message || 'Could not regenerate roast');
         } finally {
             setRegenerating(false);
         }
     };
 
     if (loading) {
-        const stagesText = [
-            "Connecting to Spotify listening history...",
-            "Analyzing top artists and genre clusters...",
-            "Measuring mainstream index and repetition loops...",
-            "Generating personalized algorithmic roast..."
-        ];
-
         return (
             <div className="bg-[#181818] border border-zinc-800 rounded-2xl p-12 flex flex-col items-center justify-center min-h-[400px] gap-6 text-center">
                 <div className="w-10 h-10 rounded-full border-2 border-[#1db954] border-t-transparent animate-spin"></div>
-                <div className="flex flex-col gap-2">
-                    <h2 className="text-lg font-bold tracking-tight text-white font-mono">
-                        {stagesText[loadingStage] || "Analyzing listening history..."}
-                    </h2>
-                    <span className="text-xs text-zinc-400 font-mono">
-                        Stage {loadingStage + 1} of 4
-                    </span>
-                </div>
+                <h2 className="text-lg font-bold tracking-tight text-white font-mono">
+                    Loading roast...
+                </h2>
             </div>
         );
     }
@@ -112,14 +85,14 @@ function ResultsContent() {
     if (error) {
         return (
             <div className="bg-[#181818] border border-zinc-800 rounded-2xl p-10 flex flex-col items-center justify-center text-center gap-6">
-                <span className="text-4xl">⚠️</span>
-                <h2 className="text-2xl font-bold uppercase text-red-400 font-mono">EXECUTION FAILED</h2>
+                <h2 className="text-2xl font-bold text-red-400">Could not load roast</h2>
                 <p className="text-sm text-zinc-300 max-w-sm">{error}</p>
-                <button 
-                    onClick={() => router.push('/')} 
-                    className="px-6 py-2.5 bg-[#1db954] hover:bg-[#1ed760] text-black font-bold text-xs rounded-full uppercase transition-colors"
+                <button
+                    type="button"
+                    onClick={() => router.push('/')}
+                    className="px-6 py-2.5 bg-[#1db954] hover:bg-[#1ed760] text-black font-bold text-xs rounded-full uppercase transition-colors cursor-pointer"
                 >
-                    Go Back Home
+                    Back home
                 </button>
             </div>
         );
@@ -134,6 +107,7 @@ function ResultsContent() {
             setApiKey={setApiKey}
             onAIRoast={handleAIRoast}
             regenerating={regenerating}
+            rerollError={rerollError}
         />
     );
 }
@@ -145,7 +119,7 @@ export default function ResultsPage() {
                 <Suspense fallback={
                     <div className="bg-[#181818] border border-zinc-800 rounded-2xl p-12 flex flex-col items-center justify-center min-h-[400px] gap-6 text-center">
                         <div className="w-8 h-8 rounded-full border-2 border-[#1db954] border-t-transparent animate-spin"></div>
-                        <h2 className="text-xl font-bold tracking-tight text-white">ANALYZING SPOTIFY HABITS...</h2>
+                        <h2 className="text-xl font-bold tracking-tight text-white">Loading roast...</h2>
                     </div>
                 }>
                     <ResultsContent />

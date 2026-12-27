@@ -1,5 +1,6 @@
 import { exchangeCodeForTokens, getTopArtists, getTopTracks, getAudioFeatures, fetchSpotifyApi, getRecentlyPlayedTracks, setCachedToken, getCachedToken } from '@/lib/spotify';
 import { generateAIRoast } from '@/lib/roaster';
+import { getOrCreateOwnerToken, hashOwnerToken, setOwnerCookie } from '@/lib/owner';
 import { saveRoast } from '@/lib/db';
 import { NextResponse } from 'next/server';
 
@@ -49,7 +50,7 @@ export async function GET(request) {
         }
 
         // 2. Fetch User Profile, Top Artists, and Top Tracks with robust fallbacks
-        let profile = { display_name: 'Broke NPC', id: 'broke_npc', images: [] };
+        let profile = { display_name: 'Spotify Listener', id: 'spotify_listener', images: [] };
         let rawArtists = [];
         let rawTracks = [];
         let rawRecentlyPlayed = [];
@@ -99,7 +100,8 @@ export async function GET(request) {
                 validPopularityTracks++;
             }
         });
-        const avgPopularity = validPopularityTracks > 0 ? Math.round(totalPopularity / validPopularityTracks) : 50;
+        const hasPopularity = validPopularityTracks > 0;
+        const avgPopularity = hasPopularity ? Math.round(totalPopularity / validPopularityTracks) : 50;
 
         // B. Genres (defend against missing, non-array, or sparse genres)
         const genreCounts = {};
@@ -129,15 +131,12 @@ export async function GET(request) {
             }
         });
 
-        const vibe = validFeaturesCount > 0 ? {
+        const hasAudioFeatures = validFeaturesCount > 0;
+        const vibe = hasAudioFeatures ? {
             valence: totalValence / validFeaturesCount,
             energy: totalEnergy / validFeaturesCount,
             danceability: totalDanceability / validFeaturesCount,
-        } : {
-            valence: 0.5,
-            energy: 0.5,
-            danceability: 0.5,
-        };
+        } : null;
 
         const artistNames = artists.map(a => a?.name).filter(Boolean);
         const trackNames = tracks.map(t => t?.name).filter(Boolean);
@@ -158,16 +157,21 @@ export async function GET(request) {
             artistNames,
             trackNames,
             recentlyPlayed: recentlyPlayedNames,
+            hasPopularity,
+            hasAudioFeatures,
             isEmptyAccount,
         };
 
         // 5. Generate Roast
         const roastResult = await generateAIRoast(signals);
 
+        const { token: ownerToken, isNew: isNewOwner } = getOrCreateOwnerToken(request);
+
         // 6. Save Roast to Database with safe mapping
         const savedRoast = await saveRoast({
             spotify_user: profile?.display_name || profile?.id || 'Spotify Listener',
             user_avatar: profile?.images?.[0]?.url || null,
+            owner_hash: hashOwnerToken(ownerToken),
             signals,
             title: roastResult.title || 'The Mystery Listener',
             roast_text: roastResult.roast || 'Your taste defies all logic and comprehension.',
@@ -211,6 +215,7 @@ export async function GET(request) {
             path: '/',
             maxAge: 60 * 60 * 24 * 7, // 7 days
         });
+        if (isNewOwner) setOwnerCookie(redirectResponse, ownerToken, request);
 
         return redirectResponse;
 

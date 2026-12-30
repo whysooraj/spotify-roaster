@@ -24,7 +24,7 @@ function ResultsContent() {
 
         async function fetchRoast() {
             try {
-                const res = await fetch(`/api/share/${roastId}`);
+                const res = await fetch(`/api/share/${encodeURIComponent(roastId)}`);
                 if (!res.ok) {
                     throw new Error('Roast not found or server error');
                 }
@@ -102,7 +102,7 @@ function ResultsContent() {
         <ModernObsidianView
             roastId={roastId}
             roastData={roastData}
-            isOwner={true}
+            isOwner={Boolean(roastData?.is_owner)}
             apiKey={apiKey}
             setApiKey={setApiKey}
             onAIRoast={handleAIRoast}

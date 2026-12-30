@@ -1,6 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import os from 'os';
+import crypto from 'node:crypto';
 
 const DEFAULT_DIR = path.join(process.cwd(), 'data');
 const DEFAULT_FILE = path.join(DEFAULT_DIR, 'roasts.json');
@@ -10,6 +11,25 @@ const TMP_FILE = path.join(os.tmpdir(), 'roasts.json');
 let activeDbFile = process.env.VERCEL ? TMP_FILE : DEFAULT_FILE;
 let inMemoryStore = [];
 let isInitialized = false;
+let writeQueue = Promise.resolve();
+
+function withWriteLock(fn) {
+    const run = writeQueue.then(fn, fn);
+    writeQueue = run.catch(() => {});
+    return run;
+}
+
+async function writeFileAtomic(filePath, content) {
+    await fs.mkdir(path.dirname(filePath), { recursive: true });
+    const tmpPath = `${filePath}.${process.pid}.${crypto.randomUUID()}.tmp`;
+    try {
+        await fs.writeFile(tmpPath, content, 'utf-8');
+        await fs.rename(tmpPath, filePath);
+    } catch (err) {
+        await fs.unlink(tmpPath).catch(() => {});
+        throw err;
+    }
+}
 
 async function fileExists(filePath) {
     try {
@@ -37,7 +57,7 @@ async function ensureDb() {
                     }
                 }
                 try {
-                    await fs.writeFile(TMP_FILE, initialContent, 'utf-8');
+                    await writeFileAtomic(TMP_FILE, initialContent);
                 } catch (e) {
                     console.warn('Failed to seed TMP_FILE:', e.message);
                 }
@@ -49,7 +69,7 @@ async function ensureDb() {
         // Try ensuring default dir & file
         await fs.mkdir(DEFAULT_DIR, { recursive: true });
         if (!(await fileExists(DEFAULT_FILE))) {
-            await fs.writeFile(DEFAULT_FILE, JSON.stringify([], null, 2), 'utf-8');
+            await writeFileAtomic(DEFAULT_FILE, JSON.stringify([], null, 2));
         }
         isInitialized = true;
     } catch (e) {
@@ -94,26 +114,26 @@ export async function getRoasts() {
 }
 
 async function writeRoasts(roasts) {
-    inMemoryStore = roasts;
     const content = JSON.stringify(roasts, null, 2);
 
     try {
-        await fs.writeFile(activeDbFile, content, 'utf-8');
-        return true;
+        await writeFileAtomic(activeDbFile, content);
+        inMemoryStore = roasts;
     } catch (err) {
         if ((err.code === 'EROFS' || err.code === 'EACCES') && activeDbFile !== TMP_FILE) {
             console.warn(`Write to ${activeDbFile} failed (${err.code}), switching to ${TMP_FILE}`);
             activeDbFile = TMP_FILE;
             try {
-                await fs.writeFile(TMP_FILE, content, 'utf-8');
-                return true;
+                await writeFileAtomic(TMP_FILE, content);
+                inMemoryStore = roasts;
+                return;
             } catch (tmpErr) {
                 console.error(`Failed to write to fallback ${TMP_FILE}:`, tmpErr.message);
+                throw tmpErr;
             }
-        } else {
-            console.error(`Failed to write to ${activeDbFile}:`, err.message);
         }
-        return false;
+        console.error(`Failed to write to ${activeDbFile}:`, err.message);
+        throw err;
     }
 }
 
@@ -128,41 +148,29 @@ export async function getRoastById(id) {
 }
 
 export async function saveRoast(roastData) {
-    try {
+    return withWriteLock(async () => {
         const roasts = await getRoasts();
-        
         const newRoast = {
-            id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15),
+            id: crypto.randomUUID(),
             created_at: new Date().toISOString(),
             ...roastData
         };
 
-        roasts.push(newRoast);
-        await writeRoasts(roasts);
+        const nextRoasts = [...roasts, newRoast];
+        await writeRoasts(nextRoasts);
         return newRoast;
-    } catch (error) {
-        console.error('saveRoast error:', error.message);
-        const fallbackRoast = {
-            id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2, 15),
-            created_at: new Date().toISOString(),
-            ...roastData
-        };
-        inMemoryStore.push(fallbackRoast);
-        return fallbackRoast;
-    }
+    });
 }
 
 export async function updateRoast(id, updatedFields) {
-    try {
+    return withWriteLock(async () => {
         const roasts = await getRoasts();
         const index = roasts.findIndex(r => r.id === id);
         if (index === -1) return null;
-        
-        roasts[index] = { ...roasts[index], ...updatedFields };
-        await writeRoasts(roasts);
-        return roasts[index];
-    } catch (error) {
-        console.error('updateRoast error:', error.message);
-        return null;
-    }
+
+        const nextRoasts = roasts.slice();
+        nextRoasts[index] = { ...roasts[index], ...updatedFields };
+        await writeRoasts(nextRoasts);
+        return nextRoasts[index];
+    });
 }
